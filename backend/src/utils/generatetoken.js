@@ -1,10 +1,10 @@
 const jwt = require("jsonwebtoken");
-require('dotenv').config()
 
 const generateToken = (user) => {
     const token = jwt.sign(
         {
-            id: user._id.toString()
+            id: user._id.toString(),
+            version: user.tokenVersion || 0
         },
         process.env.JWT_SECRET,
         {

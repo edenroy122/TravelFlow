@@ -1,0 +1,7 @@
+.notification-list { display: grid; gap: 12px; }
+.notification-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.notification-card h2 { font-size: 16px; margin-bottom: 8px; }
+.notification-card p { color: #475569; }
+.notification-card small { color: #64748b; }
+.notification-unread { border-left: 4px solid #2563eb; }
+@media (max-width: 600px) { .notification-card { align-items: start; flex-direction: column; } }

@@ -1,0 +1,1 @@
+.report-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:26px}.report-grid .panel{min-width:0}.report-grid h2,.report-centers h2{margin-bottom:20px}.report-grid .table-toolbar{display:none}.report-centers{margin-top:24px}@media(max-width:1100px){.report-grid{grid-template-columns:1fr}}
