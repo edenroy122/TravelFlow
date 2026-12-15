@@ -11,7 +11,6 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       required: true,
-      unique: true,
       lowercase: true,
       trim: true
     },
@@ -66,6 +65,8 @@ const userSchema = new mongoose.Schema(
       default: false
     },
 
+    deletedAt: { type: Date, default: null },
+
     tokenVersion: { type: Number, default: 0, select: false },
 
     resetPasswordToken: {
@@ -82,5 +83,8 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Retained deleted accounts must not reserve a login email.
+userSchema.index({ email: 1 }, { unique: true, name: 'unique_live_user_email', partialFilterExpression: { deletedAt: null } });
 
 module.exports = mongoose.model("User", userSchema);

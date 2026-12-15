@@ -31,7 +31,7 @@ const login = async (req, res) => {
         }
 
         const user = await User.findOne({
-            email: email.trim().toLowerCase()
+            email: email.trim().toLowerCase(), deletedAt: null
         })
             .select("+password +tokenVersion")
             .populate("reportingManager", "name email department");
@@ -225,7 +225,7 @@ const forgotPassword = async (req, res) => {
         }
 
         const user = await User.findOne({
-            email: email.trim().toLowerCase(),
+            email: email.trim().toLowerCase(), deletedAt: null,
             status: "Active"
         });
 

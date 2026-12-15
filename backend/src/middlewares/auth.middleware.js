@@ -16,7 +16,7 @@ const authMiddleware = async (req, res, next) => {
 
         const user = await User.findById(decoded.id).select('+tokenVersion');
 
-        if (!user || user.status !== "Active" || (decoded.version || 0) !== (user.tokenVersion || 0)) {
+        if (!user || user.deletedAt || user.status !== "Active" || (decoded.version || 0) !== (user.tokenVersion || 0)) {
             return res.status(401).json({
                 message: "Invalid user or inactive account"
             });

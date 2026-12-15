@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const { logAudit } = require("../utils/auditLogger");
 const { isStrongPassword, passwordMessage } = require('../utils/passwordRules');
 const sendCredentialEmail = require('../utils/credentialEmail');
+const { fail, respondError } = require('../utils/validation');
 
 const generatePassword = () => {
     const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -55,7 +56,7 @@ const createUser = async (req, res) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
-        const userExist = await User.findOne({ email: normalizedEmail });
+        const userExist = await User.findOne({ email: normalizedEmail, deletedAt: null });
 
         if (userExist) {
             return res.status(409).json({
@@ -151,9 +152,14 @@ const createUser = async (req, res) => {
         try {
             await sendCredentialEmail(user, rawPassword);
             credentialsEmailed = true;
-        } catch {
-            // Account creation succeeded. Do not report failure or invite duplicate retries.
-            console.warn('Credential email delivery failed; administrator notified in response');
+        } catch (error) {
+            // Never log SMTP credentials, recipients, or the temporary password.
+            // Account creation still succeeds if the mail provider rejects delivery.
+            console.warn('Credential email delivery failed; administrator notified in response', {
+                code: /^[A-Z_]+$/.test(error.code || '') ? error.code : 'EMAIL_DELIVERY_FAILED',
+                responseCode: Number.isInteger(error.responseCode) ? error.responseCode : undefined,
+                command: /^(CONN|EHLO|HELO|STARTTLS|DATA|QUIT|AUTH(?: [A-Z0-9_-]+)?|MAIL FROM|RCPT TO)$/.test(error.command || '') ? error.command : undefined
+            });
         }
 
         const response = {
@@ -195,7 +201,7 @@ const createUser = async (req, res) => {
 
 const getAllUser = async (req, res) => {
     try {
-        const allUsers = await User.find()
+        const allUsers = await User.find({ deletedAt: null })
             .populate("reportingManager", "name email department")
             .sort({ createdAt: -1 });
 
@@ -222,7 +228,7 @@ const getUser = async (req, res) => {
             });
         }
 
-        const user = await User.findById(id).populate(
+        const user = await User.findOne({ _id: id, deletedAt: null }).populate(
             "reportingManager",
             "name email department"
         );
@@ -264,7 +270,7 @@ const updateUser = async (req, res) => {
             });
         }
 
-        const user = await User.findById(id);
+        const user = await User.findOne({ _id: id, deletedAt: null });
 
         if (!user) {
             return res.status(404).json({
@@ -301,7 +307,7 @@ const updateUser = async (req, res) => {
             return res.status(400).json({ message: 'Invalid role' });
         }
         if (user.role === 'Manager' && (finalRole !== 'Manager' || status === 'Inactive') &&
-            await User.exists({ reportingManager: user._id })) {
+            await User.exists({ reportingManager: user._id, deletedAt: null })) {
             return res.status(409).json({ message: 'Reassign all employees before changing this manager' });
         }
 
@@ -365,7 +371,7 @@ const updateUser = async (req, res) => {
         const session = await mongoose.startSession();
         try {
             await session.withTransaction(async () => {
-                await User.updateOne({ _id: user._id }, {
+                await User.updateOne({ _id: user._id, deletedAt: null }, {
                     $set: { name: user.name, email: user.email, role: user.role, department: user.department,
                         policyTier: user.policyTier, reportingManager: user.reportingManager, status: user.status },
                     ...(status === 'Inactive' ? { $inc: { tokenVersion: 1 } } : {})
@@ -419,7 +425,7 @@ const deactivateUser = async (req, res) => {
             });
         }
 
-        const user = await User.findById(id);
+        const user = await User.findOne({ _id: id, deletedAt: null });
 
         if (!user) {
             return res.status(404).json({
@@ -434,7 +440,7 @@ const deactivateUser = async (req, res) => {
         }
 
         const nextStatus = req.body?.status || (user.status === "Active" ? "Inactive" : "Active");
-        if (user.role === 'Manager' && nextStatus === 'Inactive' && await User.exists({ reportingManager: id })) {
+        if (user.role === 'Manager' && nextStatus === 'Inactive' && await User.exists({ reportingManager: id, deletedAt: null })) {
             return res.status(409).json({ message: 'Reassign all employees before deactivating this manager' });
         }
         if (!["Active", "Inactive"].includes(nextStatus)) {
@@ -444,7 +450,7 @@ const deactivateUser = async (req, res) => {
         }
 
         user.status = nextStatus;
-        await User.updateOne({ _id: user._id }, { $set: { status: nextStatus },
+        await User.updateOne({ _id: user._id, deletedAt: null }, { $set: { status: nextStatus },
             ...(nextStatus === 'Inactive' ? { $inc: { tokenVersion: 1 } } : {}) }, { runValidators: true });
 
         await logAudit({
@@ -467,36 +473,28 @@ const deactivateUser = async (req, res) => {
     }
 };
 
+// Archive the account so travel, financial and audit references remain readable.
 const deleteUser = async (req, res) => {
     try {
         const { id } = req.params;
-
-        if (!mongoose.isValidObjectId(id)) {
-            return res.status(400).json({
-                message: "Invalid User ID"
-            });
-        }
-
-        const user = await User.findById(id);
-
-        if (!user) {
-            return res.status(404).json({
-                message: "User Not Found"
-            });
-        }
-
-        if (user.role === "Admin") {
-            return res.status(403).json({
-                message: "Admin cannot be deleted"
-            });
-        }
-
-        return res.status(409).json({ message: 'User deletion is disabled. Deactivate this account instead.' });
-    } catch (err) {
-        return res.status(500).json({
-            message: "User Deletion Failed"
+        if (!mongoose.isValidObjectId(id)) fail('Invalid User ID', 400);
+        await mongoose.connection.transaction(async session => {
+            const user = await User.findOne({ _id: id, deletedAt: null }).session(session);
+            if (!user) fail('User Not Found', 404);
+            if (user.role === 'Admin' || String(user._id) === String(req.user._id)) fail('Admin cannot be deleted', 403);
+            if (await User.exists({ reportingManager: id, deletedAt: null }).session(session)) {
+                fail('Reassign all employees before deleting this manager', 409);
+            }
+            await User.updateOne({ _id: id, deletedAt: null }, {
+                $set: { deletedAt: new Date(), status: 'Inactive', reportingManager: null,
+                    resetPasswordToken: null, resetPasswordExpires: null },
+                $inc: { tokenVersion: 1 }
+            }, { session, runValidators: true });
+            await logAudit({ actor: req.user._id, action: 'USER_DELETED', entityType: 'User', entityId: user._id,
+                details: { name: user.name, email: user.email, role: user.role, historyPreserved: true }, req, session });
         });
-    }
+        return res.json({ message: 'User deleted successfully. Historical records are preserved.' });
+    } catch (err) { return respondError(res, err); }
 };
 
 const getActiveManagers = async (req, res) => {

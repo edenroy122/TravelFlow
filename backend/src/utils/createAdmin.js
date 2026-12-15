@@ -14,7 +14,7 @@ const createAdmin = async () => {
             !/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/.test(process.env.ADMIN_PASSWORD || '')) {
             throw new Error('Set a valid ADMIN_EMAIL and strong ADMIN_PASSWORD for first startup');
         }
-        if (await User.exists({ email: process.env.ADMIN_EMAIL.toLowerCase() })) {
+        if (await User.exists({ email: process.env.ADMIN_EMAIL.toLowerCase(), deletedAt: null })) {
             throw new Error('ADMIN_EMAIL already belongs to a non-admin account');
         }
 

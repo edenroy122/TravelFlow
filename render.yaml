@@ -12,6 +12,10 @@ services:
       mountPath: /var/data
       sizeGB: 1
     envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: ALLOW_DEV_RESET_TOKEN
+        value: "false"
       - key: NODE_ENV
         value: production
       - key: UPLOAD_DIR

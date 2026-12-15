@@ -35,7 +35,7 @@ export default function App() {
     <Route element={<Guard />}><Route element={<NotificationProvider key={user?._id||user?.id}><Layout /></NotificationProvider>}>
       <Route index element={<Dashboard />} />
       <Route path="profile" element={<Profile />} />
-      <Route path="notifications" element={<Notifications />} />
+      <Route element={<Guard roles={['Employee', 'Manager', 'Finance']} />}><Route path="notifications" element={<Notifications />} /></Route>
       <Route path="requests" element={<Requests />} />
       <Route path="requests/:id" element={<RequestDetail />} />
       <Route element={<Guard roles={['Admin']} />}>
@@ -46,7 +46,7 @@ export default function App() {
       </Route>
       <Route element={<Guard roles={['Admin', 'Finance']} />}><Route path="cost-centers" element={<CostCenters />} /><Route path="payments" element={<Payments />} /><Route path="expenses" element={<Expenses />} /></Route>
       <Route element={<Guard roles={['Admin', 'Finance', 'Manager']} />}><Route path="policies" element={<Policies />} /></Route>
-      <Route element={<Guard roles={['Finance', 'Manager']} />}><Route path="reports" element={<Reports />} /></Route>
+      <Route element={<Guard roles={['Manager']} />}><Route path="reports" element={<Reports />} /></Route>
       <Route element={<Guard roles={['Admin', 'Finance', 'Employee']} />}>
         <Route path="bookings" element={<Bookings />} />
       </Route>

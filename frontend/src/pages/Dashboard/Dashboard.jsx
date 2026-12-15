@@ -5,6 +5,7 @@ import useData, { DataState } from '../../hooks/useData';
 import Status from '../../components/Status/Status';
 import { formatINR, formatDate } from '../../utils/formatters';
 import useTwoRecordPanels from './useTwoRecordPanels';
+import KpiValue from './KpiValue';
 import './Dashboard.css';
 
 const labels = {
@@ -15,6 +16,7 @@ const labels = {
 };
 const amountKeys = ['totalTravelBudget','totalTravelSpending','totalCompanyTravelSpending','availableTravelBudget'];
 const icons = [ClipboardList,Users,CheckCircle2,Wallet,Plane];
+const adminIcons = { totalUsers:Users, totalTravelRequests:Plane, approvedTravelRequests:CheckCircle2, totalTravelBudget:Wallet, totalTravelSpending:Receipt };
 const workspaces = {
  Admin: { description: 'Your organization, at a glance.', title: 'Latest travel requests', subtitle: 'Recent activity across your organization.', actions: [
   ['Manage people','Assignments and access','/users',Users], ['Department budgets','Manage cost centers','/cost-centers',Building2], ['Travel policies','Maintain travel limits','/policies',ShieldCheck]
@@ -26,7 +28,7 @@ const workspaces = {
   ['Review requests','Open your approval queue','/requests?view=pending',FileCheck2], ['Team travel','View assigned team requests','/requests',Users], ['Approval history','See previous decisions','/requests?view=history',History]
  ] },
  Finance: { description: 'Budgets, bookings and company payments in focus.', title: 'Budget approvals', subtitle: 'Manager-approved requests awaiting Finance review.', actions: [
-  ['Travel approvals','Review requested budgets','/requests',FileCheck2], ['Arrange bookings','Open the company booking queue','/bookings?view=queue',Hotel], ['Payment records','View recorded company payments','/payments',Receipt]
+  ['Travel approvals','Review requested budgets','/requests',FileCheck2], ['Arrange bookings','Manage company travel bookings','/bookings',Hotel], ['Payment records','View recorded company payments','/payments',Receipt]
  ] }
 };
 
@@ -57,14 +59,6 @@ function UpcomingTravel({ trips, role }) {
  </section>;
 }
 
-function RequestMix({ groups }) {
- const total = groups.reduce((sum, item) => sum + item.count, 0);
- const colors = { Approved:'#25886b',Pending:'#d99b38',Rejected:'#d66d6d',Cancelled:'#94a3b8' };
- return <section className="dash-panel"><SectionHeader title="Request overview" subtitle="All company travel requests"/>{total ? <>
-  <div data-dashboard-list className="dash-insight-body" tabIndex={0} role="region" aria-label="Request status list"><div className="dash-legend">{groups.map(s => <div data-dashboard-row key={s._id}><span><i style={{background:colors[s._id] || '#6088c9'}}/>{s._id}</span><strong>{s.count}<small>{Math.round(s.count/total*100)}%</small></strong></div>)}</div></div>
- </> : <p className="dash-panel-empty">Status insights will appear when requests are created.</p>}</section>;
-}
-
 export default function Dashboard() {
  const { user } = useAuth();
  const state = useData('/dashboard');
@@ -72,22 +66,24 @@ export default function Dashboard() {
  const dashboardRef = useTwoRecordPanels(data);
  const config = workspaces[user.role];
  const rows = data?.recentRequests || data?.awaitingReview || data?.pendingApprovalsList || [];
- return <div className="travel-dashboard" ref={dashboardRef}><div className="page-heading dash-heading"><div><div className="eyebrow">{user.role} WORKSPACE</div><h1>Hello, {user.name.split(' ')[0]}.</h1><p>{config.description}</p></div></div>
+ return <div className={'travel-dashboard'+(user.role==='Admin'?' admin-dashboard':'')} ref={dashboardRef}><div className="page-heading dash-heading"><div><div className="eyebrow">{user.role} WORKSPACE</div><h1>Hello, {user.name.split(' ')[0]}.</h1><p>{config.description}</p></div>{user.role==='Admin'&&<div className="admin-heading-actions"><span className="admin-date"><CalendarDays size={15}/>{new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span><Link to="/requests" className="btn btn-secondary">Travel requests<ArrowUpRight size={15}/></Link></div>}</div>
  <DataState {...state} retry={state.reload}>{data && <>
   <div className="kpi-grid">{Object.entries(data.kpis).map(([key,value],i) => {
-   const Icon = icons[i % icons.length]; return <div className="kpi-card" key={key}><div className="kpi-top"><span>{labels[key] || key}</span><Icon size={17} /></div><strong>{amountKeys.includes(key) ? formatINR(value) : value.toLocaleString('en-IN')}</strong><small>Across your {user.role === 'Manager' ? 'assigned team' : user.role === 'Employee' ? 'account' : 'organization'}</small></div>;
+   const Icon = user.role==='Admin' ? adminIcons[key] || Wallet : icons[i % icons.length]; return <div className="kpi-card" data-metric={key} key={key}><div className="kpi-top"><span>{labels[key] || key}</span><Icon size={17} /></div><KpiValue>{amountKeys.includes(key) ? formatINR(value) : value.toLocaleString('en-IN')}</KpiValue><small>{user.role==='Admin' ? ({totalUsers:'Accounts across the organization',totalTravelRequests:'Company-funded journeys',approvedTravelRequests:'Approved travel requests',totalTravelBudget:'Allocated across departments',totalTravelSpending:'Recorded company payments'}[key]) : <>Across your {user.role === 'Manager' ? 'assigned team' : user.role === 'Employee' ? 'account' : 'organization'}</>}</small></div>;
   })}</div>
   <nav className="dash-shortcuts" aria-label="Dashboard shortcuts">{config.actions.map(([title, subtitle, to, Icon]) => <Link to={to} key={to}><span className="dash-shortcut-icon"><Icon size={20}/></span><div><strong>{title}</strong><small>{subtitle}</small></div><ArrowUpRight size={17}/></Link>)}</nav>
   <div className="dash-workspace-grid" data-dashboard-group><section className="dash-panel dash-requests"><SectionHeader title={config.title} subtitle={config.subtitle} to={user.role === 'Manager' ? '/requests?view=pending' : '/requests'}/><RequestList rows={rows} role={user.role}/></section>
    <aside className="dash-side-stack"><UpcomingTravel trips={data.upcomingTravel || []} role={user.role}/></aside>
   </div>
-  {user.role === 'Admin' && <div className="dash-insights-grid" data-dashboard-group>
-    <RequestMix groups={data.charts?.requestsByStatus || []}/>
-    <section className="dash-panel dash-department-panel"><SectionHeader title="Travel by department" subtitle="Request volume across the organization"/>{data.charts?.requestsByDepartment.length ? <div data-dashboard-list className="dash-departments" tabIndex={0} role="region" aria-label="Department travel list">{[...data.charts.requestsByDepartment].sort((a,b)=>b.count-a.count).map(d => <div data-dashboard-row key={d._id}><span className="dash-dept-icon"><Building2 size={15}/></span><span>{d._id || 'Unassigned'}</span><strong>{d.count}<small>requests</small></strong></div>)}</div> : <p className="dash-panel-empty">Department activity will appear here.</p>}</section>
-  </div>}
-  {user.role === 'Admin' && <section data-dashboard-group className="dash-panel dash-budget-panel"><SectionHeader title="Department budgets" subtitle="Available funds alongside company travel commitments" to="/cost-centers" linkLabel="Manage budgets"/>{data.charts?.budgetUsage.length ? <div data-dashboard-list className="dash-budget-grid" tabIndex={0} role="region" aria-label="Department budget list">{data.charts.budgetUsage.map(b => {
+  {user.role === 'Admin' && <section data-dashboard-group className="dash-panel dash-budget-panel"><SectionHeader title="Department budgets" subtitle="Travel allocations and available funds, by cost center" to="/cost-centers" linkLabel="Manage budgets"/>{data.charts?.budgetUsage?.length ? <div data-dashboard-list className="dash-budget-grid" tabIndex={0} role="region" aria-label="Department budget list">{data.charts.budgetUsage.map(b => {
    const used = b.totalBudget > 0 ? Math.max(0, Math.min(100,b.usedBudget/b.totalBudget*100)) : 0;
-   return <div data-dashboard-row className="dash-budget-item" key={b.code}><div className="dash-budget-title"><span><Building2 size={16}/><strong>{b.code}</strong></span><span>{Math.round(used)}% committed</span></div><p>{b.name}</p><div className="dash-budget-track" role="progressbar" aria-label={b.code+' budget committed'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}><span style={{width:used+'%'}}/></div><div className="dash-budget-values"><span>Available<strong>{formatINR(b.availableBudget)}</strong></span><span>Total budget<strong>{formatINR(b.totalBudget)}</strong></span></div></div>;
-  })}</div> : <p className="dash-panel-empty">Add a Department Cost Center to see its budget here.</p>}</section>}
+   const level = used >= 95 ? 'high' : used >= 80 ? 'moderate' : 'normal';
+   return <article data-dashboard-row className="dash-budget-item" data-budget-level={level} key={b.code}>
+    <div className="dash-budget-summary"><div className="dash-budget-identity"><span className="dash-budget-icon"><Building2 size={19}/></span><div><h3>{b.name}</h3><span className="dash-budget-code">{b.code}</span></div></div>
+     <dl className="dash-budget-amounts"><div><dt>Available budget</dt><dd className="dash-budget-available"><KpiValue>{formatINR(b.availableBudget)}</KpiValue></dd></div><div><dt>Total budget</dt><dd><KpiValue>{formatINR(b.totalBudget)}</KpiValue></dd></div></dl>
+    </div>
+    <div className="dash-budget-progress-label"><span>Budget committed</span><strong>{Math.round(used)}%</strong></div><div className="dash-budget-track" role="progressbar" aria-label={b.code+' budget committed'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}><span style={{width:used+'%'}}/></div>
+   </article>;
+  })}</div> : <div className="dash-budget-empty"><Wallet size={28}/><h3>No department budgets yet</h3><p>Create a Department Cost Center to track its allocation and available funds here.</p><Link to="/cost-centers" className="btn btn-secondary">Manage budgets<ArrowUpRight size={14}/></Link></div>}</section>}
  </>}</DataState></div>;
 }

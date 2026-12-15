@@ -55,3 +55,24 @@
  .bookings-table .search-box input { width: 100%; min-width: 0; }
  .bookings-table .table-pagination { flex-wrap: wrap; gap: 12px; }
 }
+
+/* Give employee contact details room without hiding or truncating the email. */
+.finance-bookings-table .booking-employee-email{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.6;font-size:11px}
+@media(min-width:1101px){.finance-bookings-table th:nth-child(4){width:22%}}
+@media(max-width:1100px){.finance-bookings-table td[data-label="Employee"]{grid-column:1/-1}}
+
+/* Booking details: a clear summary and persistent, owner-only actions. */
+.booking-detail-modal{width:740px}
+.booking-detail-modal>header{padding:19px 23px}.booking-detail-modal>header h2{font-size:16px;color:#2d4b61}
+.booking-detail-content{background:#f8fafc;padding:22px}
+.booking-detail-overview{display:flex;align-items:center;gap:13px;min-width:0;margin-bottom:18px}
+.booking-overview-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;border:1px solid #dbe7ef;background:#edf4f9;color:#547e9d;flex-shrink:0}
+.booking-detail-overview>div{min-width:0;flex:1}.booking-overview-label{font-size:10px;letter-spacing:.6px;color:#7a90a0}.booking-detail-overview h3{font-size:16px;line-height:1.5;margin-top:2px;overflow-wrap:anywhere}
+.booking-detail-overview p{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:11px;color:#718b9e;margin-top:5px}
+.booking-detail-overview>.status{flex-shrink:0}
+.booking-detail-employee{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 16px;background:#fff;border:1px solid #e2eaf0;border-radius:9px;margin-bottom:18px;font-size:11px;color:#7b8d9b}.booking-detail-employee>div{text-align:right;min-width:0;overflow-wrap:anywhere}.booking-detail-employee strong{display:block;color:#48667b;font-size:12px;font-weight:600}.booking-detail-employee small{display:block;font-size:10px;line-height:1.6;margin-top:3px;color:#7890a1}
+.booking-detail-content .booking-payment{background:#fff;border-color:#dfe8ee;border-radius:11px;padding:18px}.booking-payment-total{margin:15px 0 8px;padding-bottom:14px}.booking-payment-total>strong{font-size:24px;color:#315872}
+.booking-detail-content .booking-detail-section{margin-top:16px;padding:17px 18px;background:#fff;border:1px solid #e2eaf0;border-radius:10px}.booking-detail-section>h3,.booking-detail-section>.booking-section-title{margin-bottom:8px;font-size:13px}.booking-detail-content .detail-list>div{font-size:11px;padding:10px 0}.booking-detail-content .detail-list dt{color:#7b8e9e}.booking-detail-content .detail-list dd{color:#3d5d74}
+.booking-detail-actions{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:15px 22px;border-top:1px solid #e0e8ee;background:#fff;flex-shrink:0}.booking-detail-actions>span{font-size:11px;color:#7a8f9f}.booking-detail-actions>div{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.booking-detail-actions .btn{font-size:11px;padding:9px 12px}
+.finance-bookings-table td[data-label="Actions"] .btn{padding:7px 11px;border-radius:6px}
+@media(max-width:600px){.booking-detail-content{padding:15px}.booking-detail-overview{gap:10px;flex-wrap:wrap}.booking-detail-overview h3{font-size:14px}.booking-overview-icon{width:38px;height:38px}.booking-detail-overview>.status{font-size:10px}.booking-detail-content .booking-detail-section,.booking-detail-content .booking-payment{padding:14px}.booking-detail-actions{padding:12px 15px;gap:10px;flex-wrap:wrap}.booking-detail-actions>span{display:none}.booking-detail-actions>div{width:100%;justify-content:flex-end}.booking-detail-actions .btn{font-size:11px;padding:9px 10px}}

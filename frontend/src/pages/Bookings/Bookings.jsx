@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -24,15 +24,14 @@ const localTime = value => value ? new Date(new Date(value).getTime() - new Date
 
 export default function Bookings() {
  const { user } = useAuth(); const { showToast } = useToast(); const [params] = useSearchParams();
- const employee = user.role === 'Employee'; const finance = user.role === 'Finance'; const queueView = finance && params.get('view') === 'queue';
+ const employee = user.role === 'Employee'; const finance = user.role === 'Finance';
  const state = useData('/booking/' + (employee ? 'my' : 'all'), 'bookings');
  const trips = useData('/travelRequest/' + (employee ? 'my' : finance ? 'finance/all' : 'all'), 'travelRequests');
- const queue = useData(finance ? '/booking/finance/queue' : null, 'travelRequests');
 
  const [editing, setEditing] = useState(null); const [action, setAction] = useState(null); const [detail, setDetail] = useState(null);
  const eligible = trips.data.filter(t => t.status === 'Approved' && t.managerStatus === 'Approved' && t.financeStatus === 'Approved' && !t.reconciled && t.billingType === ('Company') && isFinanceOwner(t,user));
  const tripFor = values => trips.data.find(t => t._id === values.travelRequest);
- const refresh = async () => { await state.reload(); await trips.reload(); if (finance) await queue.reload(); };
+ const refresh = async () => { await state.reload(); await trips.reload(); };
  const fields = [
   { name: 'travelRequest', label: 'Approved trip', options: eligible.map(t => ({ value: t._id, label: tripLabel(t) })), disabled: !!editing?._id },
   { name: 'bookingType', label: 'Booking type', options: ['Flight','Hotel'], disabled: !!editing?._id },
@@ -71,35 +70,31 @@ export default function Bookings() {
  };
  const openCreate = trip => setEditing({ bookingType: 'Flight', flightClass: trip?.flightClass || 'Economy', bookingDate: today(), paymentDate: today(), travelRequest: trip?._id || '' });
  const canManage = b => !b.travelRequest?.reconciled && (isFinanceOwner(b.travelRequest,user) && b.travelRequest?.billingType === 'Company');
+ const openEdit = b => { setDetail(null); setEditing({ ...b, travelRequest: b.travelRequest._id, bookingDate: b.bookingDate?.slice(0,10), paymentDate: b.paymentDate?.slice(0,10) || new Date().toISOString().slice(0,10), departureDate: localTime(b.departureDate), arrivalDate: localTime(b.arrivalDate), checkInDate: b.checkInDate?.slice(0,10), checkOutDate: b.checkOutDate?.slice(0,10), remarks: b.remarks || b.notes, confirmationDocument: null, paymentReceipt: null, existingConfirmation: b.confirmationDocument, existingReceipt: b.paymentReceipt }); };
+ const canReconcile = b => canManage(b) && b.status === 'Cancelled' && !b.cancellationReconciled;
+ const openAction = (type,b) => { setDetail(null); setAction({type,item:b}); };
  const act = async values => {
   const suffix = { cancel: 'cancel', reconcile: 'cancellation-reconcile' }[action.type];
   await api.patch('/booking/' + action.item._id + '/' + suffix, toMultipart(values), { headers: { 'Content-Type': 'multipart/form-data' } });
   setAction(null); await refresh(); showToast('Booking updated', 'success');
  };
+ if (params.get('view') === 'queue') return <Navigate to="/bookings" replace />;
  return <>
-  <div className="page-heading"><div><h1>{queueView ? 'Booking queue' : employee ? 'My bookings' : finance ? 'Manage bookings' : 'All bookings'}</h1><p>{employee ? 'View and download travel confirmations arranged and paid for by your company.' : user.role === 'Admin' ? 'View flight and hotel bookings, payment records, and supporting documents.' : 'Claim a request to manage its bookings and payment details. Records assigned to others are read-only.'}</p></div>{finance && <button className="btn btn-create" onClick={() => openCreate()}><Plus size={16}/>Record Company Paid booking</button>}</div>
+  <div className="page-heading"><div><h1>{employee ? 'My bookings' : finance ? 'Manage bookings' : 'All bookings'}</h1><p>{employee ? 'View and download travel confirmations arranged and paid for by your company.' : user.role === 'Admin' ? 'View flight and hotel bookings, payment records, and supporting documents.' : 'Claim a request to manage its bookings and payment details. Records assigned to others are read-only.'}</p></div>{finance && <button className="btn btn-create" onClick={() => openCreate()}><Plus size={16}/>Record bookings</button>}</div>
   
-  {queueView ? <DataState {...queue} retry={queue.reload}><DataTable className="bookings-table" rows={queue.data} columns={[
-   { key: 'employee', label: 'Employee', render: t => t.requestedBy?.name }, { key: 'trip', label: 'Trip', render: tripLabel },
-   { key: 'missing', label: 'Bookings needed', render: t => t.missingBookings.join(', ') || 'Recorded' },
-   { key: 'pending', label: 'Follow up', render: t => `${t.flightCount}/${t.expectedFlights} flight segments · ${t.pendingPayments} payments, ${t.pendingConfirmations} confirmations` },
-   { key: 'reservedAmount', label: 'Reserved', render: t => formatINR(t.reservedAmount) },
-   { key: 'owner', label: 'Finance owner', render: t => <FinanceOwner trip={t} onChanged={refresh}/> },
-   { key: 'action', label: 'Action', render: t => t.missingBookings.length && isFinanceOwner(t,user) ? <button className="btn btn-small btn-create" onClick={() => openCreate(t)}>Record booking</button> : <a href="/bookings">Manage bookings</a> }
-  ]}/></DataState> : <DataState {...state} retry={state.reload}><DataTable className="bookings-table" rows={state.data} searchKeys={['bookingReference','provider','travelRequest.requestedBy.name','travelRequest.destination']} columns={[
+  <DataState {...state} retry={state.reload}><DataTable className={'bookings-table'+(finance?' finance-bookings-table':'')} rows={state.data} searchKeys={['bookingReference','provider','travelRequest.requestedBy.name','travelRequest.requestedBy.email','travelRequest.destination']} columns={[
    { key: 'bookingReference', label: 'Booking', render: b => <><strong>{b.bookingReference}</strong><small>{b.bookingType} · {b.provider}</small>{b.travelRequest?.billingType!=='Company'&&<small>Historical · read-only</small>}</> },
    { key: 'bookingType', label: 'Flight / Hotel', render: b => <strong>{b.bookingType}</strong> },
-   { key: 'trip', label: 'Trip', render: b => tripLabel(b.travelRequest) }, { key: 'employee', label: 'Employee', render: b => b.travelRequest?.requestedBy?.name || user.name },
+   { key: 'trip', label: 'Trip', render: b => tripLabel(b.travelRequest) }, { key: 'employee', label: 'Employee', render: b => finance ? <><strong>{b.travelRequest?.requestedBy?.name || 'Employee unavailable'}</strong><small className="booking-employee-email" title={b.travelRequest?.requestedBy?.email}>{b.travelRequest?.requestedBy?.email || 'Email unavailable'}</small></> : b.travelRequest?.requestedBy?.name || (employee ? user.name : 'Employee unavailable') },
    ...(!employee?[{key:'financeOwner',label:'Finance owner',render:b=><FinanceOwner trip={b.travelRequest} onChanged={refresh}/>}]:[]),
-   { key: 'amount', label: 'Amount', render: b => formatINR(b.bookingAmount) }, { key: 'paymentMethod', label: 'Method' },
+   { key: 'amount', label: 'Amount', render: b => formatINR(b.bookingAmount) }, ...(!finance ? [{ key: 'paymentMethod', label: 'Method' }] : []),
    { key: 'paymentStatus', label: 'Payment', render: b => <Status value={b.paymentStatus || 'Pending'}/> },
    { key: 'status', label: 'Booking status', render: b => <Status value={b.status}/> },
    { key: 'actions', label: 'Actions', render: b => <div className="table-actions"><button className="btn btn-small btn-secondary" onClick={() => setDetail(b)}>Details</button>
-    {canManage(b) && b.status === 'Confirmed' && <><button className="btn btn-small btn-ghost" onClick={() => setEditing({ ...b, travelRequest: b.travelRequest._id, bookingDate: b.bookingDate?.slice(0,10), paymentDate: b.paymentDate?.slice(0,10) || new Date().toISOString().slice(0,10), departureDate: localTime(b.departureDate), arrivalDate: localTime(b.arrivalDate), checkInDate: b.checkInDate?.slice(0,10), checkOutDate: b.checkOutDate?.slice(0,10), remarks: b.remarks || b.notes, confirmationDocument: null, paymentReceipt: null, existingConfirmation: b.confirmationDocument, existingReceipt: b.paymentReceipt })}>{b.paymentStatus === 'Pending' ? 'Complete booking & payment' : 'Edit'}</button><button className="btn btn-small btn-ghost" onClick={() => setAction({ type: 'cancel', item: b })}>Cancel</button></>}
-    {isFinanceOwner(b.travelRequest,user) && b.travelRequest?.billingType==='Company' && !b.travelRequest?.reconciled && b.status === 'Cancelled' && !b.cancellationReconciled && <button className="btn btn-small btn-ghost" onClick={() => setAction({ type: 'reconcile', item: b })}>Reconcile cancellation</button>}
+
    </div> }
-  ]}/></DataState>}
-  {editing && <Modal title={editing._id ? 'Edit booking record' : 'Record Company Paid booking'} onClose={() => setEditing(null)}><Form submitClassName={editing._id?'btn-primary':'btn-create'} fields={fields} initial={editing} onSubmit={save} onCancel={() => setEditing(null)}>{values => {
+  ]}/></DataState>
+  {editing && <Modal title={editing._id ? 'Edit booking record' : 'Record bookings'} onClose={() => setEditing(null)}><Form submitClassName={editing._id?'btn-primary':'btn-create'} fields={fields} initial={editing} onSubmit={save} onCancel={() => setEditing(null)}>{values => {
    const trip = trips.data.find(t => t._id === values.travelRequest);
    const hotelNote = values.bookingType === 'Hotel' ? <p className="form-note">Day-use hotel bookings are allowed. Choose the same check-in and check-out date for a same-day stay; an overnight stay can use different dates.</p> : null;
    return trip ? <div className="booking-trip-summary">{hotelNote}<p className="form-note">Save the booking, ticket PDF or photo, and completed company payment together. Enter the reference and date of the actual payment. Actual costs may be higher or lower than employee estimates; policy limits and available Department Cost Center funds still apply.</p><h3>Approved travel details</h3><dl className="detail-list">{[
@@ -117,6 +112,9 @@ export default function Bookings() {
    { name: 'refundDate', label: 'Refund date (if refunded)', type: 'date', min: action.item.paymentDate?.slice(0,10), required: v => action.item.paymentStatus === 'Paid' && Number(v.retainedAmount) < action.item.bookingAmount },
    { name: 'cancellationDocument', label: 'Cancellation evidence', type: 'file', required: !action.item.cancellationDocument }, { name: 'remarks', label: 'Reconciliation remarks', type: 'textarea' }
   ]} onSubmit={act} onCancel={() => setAction(null)}><p className="form-note">Provider cancellation and refunds happen externally. Finance must verify supporting evidence before releasing unused budget.</p></Form></Modal>}
-  {detail && <BookingDetails booking={detail} employee={employee} onClose={() => setDetail(null)}/>}
+  {detail && <BookingDetails booking={detail} employee={employee} onClose={() => setDetail(null)}
+   onEdit={canManage(detail) && detail.status === 'Confirmed' ? () => openEdit(detail) : undefined}
+   onCancel={canManage(detail) && detail.status === 'Confirmed' ? () => openAction('cancel',detail) : undefined}
+   onReconcile={canReconcile(detail) ? () => openAction('reconcile',detail) : undefined}/>}
  </>;
 }

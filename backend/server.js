@@ -16,6 +16,7 @@ const startServer = async () => {
         }
         await connectdb();
         await Promise.all(mongoose.modelNames().map(name => mongoose.model(name).init()));
+        await require('./src/utils/userEmailIndex')();
         await createAdmin();
 
         const server = app.listen(PORT, () => {

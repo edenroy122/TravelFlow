@@ -8,7 +8,7 @@ router.get("/", authMiddleware, getDashboardData);
 router.get(
     "/reports",
     authMiddleware,
-    roleMiddleware("Admin", "Manager", "Finance"),
+    roleMiddleware("Admin", "Manager"),
     getReports
 );
 

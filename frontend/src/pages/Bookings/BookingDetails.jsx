@@ -1,4 +1,4 @@
-import { CreditCard, FileText } from 'lucide-react';
+import { CreditCard, FileText, Plane, Hotel, ArrowRight, Pencil, Ban } from 'lucide-react';
 import Modal from '../../components/Modal/Modal';
 import FileLink from '../../components/FileLink/FileLink';
 import Status from '../../components/Status/Status';
@@ -23,7 +23,7 @@ function HistoryFields({ values }) {
  });
 }
 
-export default function BookingDetails({ booking: b, employee, onClose }) {
+export default function BookingDetails({ booking: b, employee, onClose, onEdit, onCancel, onReconcile }) {
  const flight=b.bookingType === 'Flight';
  const documents=[
   [flight ? 'Flight ticket' : 'Hotel confirmation',b.confirmationDocument,'Download confirmation'],
@@ -32,6 +32,8 @@ export default function BookingDetails({ booking: b, employee, onClose }) {
  ];
  return <Modal className="booking-detail-modal" title={b.bookingType+' booking - '+b.bookingReference} onClose={onClose}>
   <div className="booking-detail-content">
+   <section className="booking-detail-overview" aria-label="Booking summary"><span className="booking-overview-icon">{flight?<Plane size={21}/>:<Hotel size={21}/>}</span><div><span className="booking-overview-label">{flight?'Flight booking':'Hotel booking'}</span><h3>{b.provider}</h3><p>{b.travelRequest?.source || b.source}<ArrowRight size={12}/>{b.travelRequest?.destination || b.destination}</p></div><Status value={b.status}/></section>
+   {b.travelRequest?.requestedBy && <div className="booking-detail-employee"><span>Employee</span><div><strong>{b.travelRequest.requestedBy.name}</strong><small>{b.travelRequest.requestedBy.email}</small></div></div>}
    <section className="booking-payment" aria-label="Payment details">
     <header><div className="booking-section-title"><CreditCard size={19}/><h3>Payment details</h3></div><Status value={b.paymentStatus || 'Pending'}/></header>
     <div className="booking-payment-total"><span>Booking amount</span><strong>{formatINR(b.bookingAmount)}</strong></div>
@@ -62,5 +64,6 @@ export default function BookingDetails({ booking: b, employee, onClose }) {
    <section className="booking-detail-section"><div className="booking-section-title"><FileText size={18}/><h3>Documents</h3></div><div className="booking-documents">{documents.map(([label,path,download])=><div className="booking-document" key={label}><strong>{label}</strong>{path ? <FileLink path={path} label={download}/> : <span className="booking-document-missing">Not uploaded</span>}</div>)}</div></section>
    {!employee && b.history?.length>0 && <section className="booking-detail-section"><h3>Booking history</h3><div className="booking-history-list">{[...b.history].reverse().map((event,index)=><details key={index} className="booking-history-entry"><summary><strong>{event.action}</strong><span>{formatDateTime(event.date)}{event.updatedBy?.name ? ' - '+event.updatedBy.name : ''}</span></summary><div className="booking-history-fields"><HistoryFields values={event.details}/></div></details>)}</div></section>}
   </div>
+  {(onEdit || onCancel || onReconcile) && <footer className="booking-detail-actions"><span>Manage this booking</span><div>{onEdit&&<button className="btn btn-secondary" onClick={onEdit}><Pencil size={14}/>{b.paymentStatus==='Pending'?'Complete booking & payment':'Edit'}</button>}{onCancel&&<button className="btn btn-danger-soft" onClick={onCancel}><Ban size={14}/>Cancel booking</button>}{onReconcile&&<button className="btn btn-secondary" onClick={onReconcile}>Reconcile cancellation</button>}</div></footer>}
  </Modal>;
 }

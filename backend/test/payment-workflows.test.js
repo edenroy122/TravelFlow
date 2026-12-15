@@ -120,7 +120,8 @@ test('cancellation preserves the payment until Finance reconciles refund evidenc
  await Trip.updateOne({_id:trip._id},{$set:{startDate:new Date(day(-4)),endDate:new Date(day(-2))}});
  const closed=await api('patch','/travelRequest/'+trip._id+'/reconcile','Finance');assert.equal(closed.status,410);
  assert.equal((await Center.findById(h.center._id)).availableBudget,before);
- const report=(await api('get','/dashboard/reports','Finance')).body;
+ assert.equal((await api('get','/dashboard/reports','Finance')).status,403);
+ const report=(await api('get','/dashboard/reports','Admin')).body;
  assert.ok(report.expensesByCategory.some(row=>row._id==='Flight'&&row.totalAmount>=1500));
 });
 

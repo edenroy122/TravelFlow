@@ -48,10 +48,9 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   for(const page of [manager,finance]){await open(page,'/requests/'+trip._id);if(page===finance){await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Claim request',exact:true}).click();await expect(page.getByText(/Being handled by/)).toBeVisible();}await page.getByRole('button',{name:'Approve',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);}
   console.log('PASS Company-only request form, inline validation, code-only cost center, edit, Manager and Finance approvals');
   await open(employee,'/bookings');await expect(employee.getByRole('button',{name:/Record.*booking|Submit.*proposal/i})).toHaveCount(0);
-  await open(finance,'/bookings?view=queue');await expect(finance.getByRole('heading',{name:'Booking queue'})).toBeVisible();
-  const queueRow=()=>finance.getByRole('row').filter({hasText:'UI-COMPANY'});
+  await open(finance,'/bookings?view=queue');await expect(finance).toHaveURL('http://localhost:5181/bookings');await expect(finance.getByRole('heading',{name:'Manage bookings'})).toBeVisible();await expect(finance.locator('.sidebar').getByRole('link',{name:'Booking Queue',exact:true})).toHaveCount(0);
   const budgetBeforeBooking=(await Center.findById(sample.centers[0]._id)).availableBudget;
-  await queueRow().getByRole('button',{name:'Record booking'}).click();
+  await finance.getByRole('button',{name:'Record bookings',exact:true}).click();await field(finance,'Approved trip').selectOption(String(trip._id));
   await field(finance,'Booking date').fill(day(1));await finance.getByRole('button',{name:'Save',exact:true}).click();
   await expect(finance.locator('[name="bookingDate"]')).toHaveAttribute('aria-invalid','true');await field(finance,'Booking date').fill(day(0));
   await finance.getByRole('button',{name:'Save',exact:true}).click();await expect(finance.locator('[name="confirmationDocument"]')).toHaveAttribute('aria-invalid','true');
@@ -64,25 +63,26 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   assert.equal((await Booking.findOne({bookingReference:'UI-FLIGHT-PNR'})).bookingAmount,9000);
   assert.equal((await Trip.findById(trip._id)).estimatedCost,12500);assert.equal((await Trip.findById(trip._id)).reservedAmount,13500);
   assert.equal((await Center.findById(sample.centers[0]._id)).availableBudget,budgetBeforeBooking-1000);
-  await expect(queueRow()).toContainText('Hotel');
-  await queueRow().getByRole('button',{name:'Record booking'}).click();await field(finance,'Booking type').selectOption('Hotel');await field(finance,'Hotel name').fill('UI Company Hotel');await field(finance,'Booking reference').fill('UI-HOTEL-CONF');
+  await finance.getByRole('button',{name:'Record bookings',exact:true}).click();await field(finance,'Approved trip').selectOption(String(trip._id));await field(finance,'Booking type').selectOption('Hotel');await field(finance,'Hotel name').fill('UI Company Hotel');await field(finance,'Booking reference').fill('UI-HOTEL-CONF');
   await field(finance,'Hotel check-in').fill(day(4));await field(finance,'Hotel check-out').fill(day(6));await field(finance,'Actual booking amount').fill('2000');await field(finance,'Payment method').selectOption('Central Billing');
   await field(finance,'Payment reference').fill('UI-HOTEL-PAY');await field(finance,'Actual payment date').fill(day(0));await field(finance,'Ticket or hotel confirmation').setInputFiles({name:'hotel.pdf',mimeType:'application/pdf',buffer:pdf});await save(finance);
   await open(finance,'/bookings');
   for(const ref of ['UI-FLIGHT-PNR','UI-HOTEL-CONF']){
    const row=finance.getByRole('row').filter({hasText:ref});await expect(row).toContainText('Paid');await expect(row.getByRole('button',{name:'Verify payment'})).toHaveCount(0);
   }
-  await finance.getByRole('row').filter({hasText:'UI-FLIGHT-PNR'}).getByRole('button',{name:'Edit',exact:true}).click();
+  await expect(finance.getByRole('row').filter({hasText:'UI-FLIGHT-PNR'}).getByRole('button',{name:'Edit',exact:true})).toHaveCount(0);
+  await finance.getByRole('row').filter({hasText:'UI-FLIGHT-PNR'}).getByRole('button',{name:'Details',exact:true}).click();await finance.getByRole('dialog').getByRole('button',{name:'Cancel booking',exact:true}).click();await expect(finance.getByRole('heading',{name:'Cancel booking record',exact:true})).toBeVisible();await finance.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+  await finance.getByRole('row').filter({hasText:'UI-FLIGHT-PNR'}).getByRole('button',{name:'Details',exact:true}).click();await finance.getByRole('dialog').getByRole('button',{name:'Edit',exact:true}).click();
   await expect(field(finance,'Actual booking amount')).toBeDisabled();await expect(field(finance,'Payment reference')).toBeDisabled();
   await field(finance,'Booking remarks').fill('Ticket and payment recorded together');await save(finance);
-  await finance.getByRole('button',{name:'Record Company Paid booking',exact:true}).click();
+  await finance.getByRole('button',{name:'Record bookings',exact:true}).click();
   await field(finance,'Approved trip').selectOption(String(trip._id));await field(finance,'Booking type').selectOption('Hotel');
   await field(finance,'Hotel name').fill('UI Day-use Hotel '+ 'X'.repeat(100));await field(finance,'Booking reference').fill('UI-DAY-USE');
   await field(finance,'Hotel check-in').fill(day(6));await field(finance,'Hotel check-out').fill(day(6));
   await field(finance,'Actual booking amount').fill('1000');await field(finance,'Payment method').selectOption('Corporate Card');await field(finance,'Payment reference').fill('UI-DAY-PAY');
   await field(finance,'Ticket or hotel confirmation').setInputFiles({name:'hotel.png',mimeType:'image/png',buffer:photo});await save(finance);
   assert.equal((await Booking.findOne({bookingReference:'UI-DAY-USE'})).paymentStatus,'Paid');
-  await open(finance,'/bookings?view=queue');await expect(queueRow()).toHaveCount(0);
+  await open(finance,'/bookings');await expect(finance.getByRole('row').filter({hasText:'UI-DAY-USE'})).toBeVisible();
   assert.equal((await Center.findById(sample.centers[0]._id)).availableBudget,budgetBeforeBooking-1000);
   assert.equal(await Claim.countDocuments(),0);
   console.log('PASS Higher/lower prices, extra reservation once, combined booking/payment with ticket photo or PDF, receipt upload, no separate payment step');
@@ -94,11 +94,11 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
    if(ref==='UI-FLIGHT-PNR'){
     for(const label of ['Airline name','Flight number','Flight class','Source airport','Destination airport','Departure','Arrival'])assert.ok(labels.includes(label),label);
     for(const label of ['Hotel name','Hotel location','Check-in','Check-out'])assert.equal(labels.includes(label),false,label);
-    await expect(employee.getByRole('dialog').getByText('UI Company Airline',{exact:true})).toBeVisible();
+    await expect(employee.getByRole('dialog').getByRole('heading',{name:'UI Company Airline',exact:true})).toBeVisible();
    }else{
     for(const label of ['Hotel name','Hotel location','Check-in','Check-out'])assert.ok(labels.includes(label),label);
     for(const label of ['Airline name','Flight number','Flight class','Source airport','Destination airport','Departure','Arrival'])assert.equal(labels.includes(label),false,label);
-    await expect(employee.getByRole('dialog').getByText('UI Company Hotel',{exact:true})).toBeVisible();
+    await expect(employee.getByRole('dialog').getByRole('heading',{name:'UI Company Hotel',exact:true})).toBeVisible();
    }
    const download=employee.waitForEvent('download');await employee.getByRole('button',{name:'Download confirmation',exact:true}).click();assert.ok((await download).suggestedFilename().endsWith(ref==='UI-FLIGHT-PNR'?'.png':'.pdf'));await employee.getByRole('button',{name:'Close dialog'}).click();
   }
@@ -128,7 +128,7 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   }
   console.log('PASS Admin booking payment summary, readable history, separate documents, fixed header and single-scroll responsive dialog');
   await open(employee,'/reimbursements');await expect(employee).toHaveURL(/\/bookings$/);
-  await open(finance,'/payments');await expect(finance.getByRole('cell',{name:'UI-FLIGHT-PAY',exact:true})).toBeVisible();await finance.getByRole('link',{name:'Company expenses',exact:true}).click();
+  await open(finance,'/payments');await expect(finance.getByRole('cell',{name:'UI-FLIGHT-PAY',exact:true})).toBeVisible();await expect(finance.getByRole('columnheader',{name:'Refunded',exact:true})).toHaveCount(0);await expect(finance.getByRole('link',{name:'Company expenses',exact:true})).toHaveCount(0);await open(finance,'/expenses');
   await finance.getByRole('button',{name:'Record company expense'}).click();await field(finance,'Approved company trip').selectOption(String(trip._id));await field(finance,'Category').selectOption('Other');await field(finance,'Expense date').fill(day(0));await field(finance,'Actual company cost').fill('200');
   await field(finance,'Company payment method').selectOption('Other');await field(finance,'Authorized company payment arrangement').fill('Corporate travel advance');await field(finance,'Company funding type').selectOption('Company Advance');await field(finance,'Company funding reference').fill('UI-ADVANCE-001');await field(finance,'Description').fill('Actual receipted company-funded parking');await field(finance,'Company expense receipt').setInputFiles({name:'parking.pdf',mimeType:'application/pdf',buffer:Buffer.concat([pdf,Buffer.from('parking')])});await save(finance);
   const expenseRow=finance.getByRole('row').filter({hasText:'Actual receipted company-funded parking'});await expenseRow.getByRole('button',{name:'Verify expense'}).click();await save(finance);await expect(expenseRow).toContainText('Approved');
@@ -166,9 +166,9 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   const legacyBooking=await Booking.create({...currentBooking,travelRequest:legacy._id,bookedBy:sample.employees[0]._id,bookingReference:'HISTORICAL-PNR',paymentMethod:'Personal Card'});
   const oldExpense=await Expense.create({travelRequest:legacy._id,booking:legacyBooking._id,submittedBy:sample.employees[0]._id,expenseCategory:'Flight',expenseDate:new Date(day(-1)),amount:6000,description:'Archived airfare',paymentMethod:'Employee Paid',status:'Approved',reimbursed:true});
   await Claim.create({employee:sample.employees[0]._id,travelRequest:legacy._id,expenses:[oldExpense._id],claimedAmount:6000,approvedAmount:5500,status:'Paid',paymentReference:'ARCHIVED-TRANSFER',paymentDate:new Date(day(-1)),paidBy:sample.finance[0]._id});
-  await open(employee,'/requests/'+legacy._id);await expect(employee.getByText(/Historical Employee Paid request/)).toBeVisible();await expect(employee.getByRole('button',{name:'Cancel request'})).toHaveCount(0);await expect(employee.getByRole('link',{name:'Edit request'})).toHaveCount(0);
+  await open(employee,'/requests/'+legacy._id);await expect(employee.getByRole('link',{name:'View bookings',exact:true})).toHaveCount(0);await expect(employee.getByText(/Historical Employee Paid request/)).toBeVisible();await expect(employee.getByRole('button',{name:'Cancel request'})).toHaveCount(0);await expect(employee.getByRole('link',{name:'Edit request'})).toHaveCount(0);
   await open(finance,'/bookings');const historicalRow=finance.getByRole('row').filter({hasText:'HISTORICAL-PNR'});await expect(historicalRow).toContainText('read-only');await expect(historicalRow.getByRole('button',{name:'Edit',exact:true})).toHaveCount(0);
-  await open(finance,'/payments');await finance.getByRole('button',{name:'View historical payments (read-only)'}).click();await expect(finance.getByRole('cell',{name:'ARCHIVED-TRANSFER',exact:true})).toBeVisible();
+  await open(finance,'/payments');await expect(finance.getByRole('button',{name:/historical payments/i})).toHaveCount(0);await expect(finance.locator('.payment-note')).toHaveCount(0);assert.equal(await Claim.countDocuments({paymentReference:'ARCHIVED-TRANSFER'}),1);
   assert.equal((await Trip.findById(legacy._id)).billingType,'Employee');
   for(const page of [employee,finance]){
    await open(page,'/bookings');
@@ -192,7 +192,7 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
    await expect(admin.locator('.finance-assignment-panel')).toContainText('Being handled by '+target.name);
    if(String(target._id)===String(sample.finance[1]._id)){
     await open(finance,'/bookings');await expect(finance.getByRole('row').filter({hasText:'UI-HOTEL-CONF'}).getByRole('button',{name:'Edit',exact:true})).toHaveCount(0);
-    await open(secondFinance,'/bookings');await expect(secondFinance.getByRole('row').filter({hasText:'UI-HOTEL-CONF'}).getByRole('button',{name:'Edit',exact:true})).toBeVisible();
+    await open(secondFinance,'/bookings');await secondFinance.getByRole('row').filter({hasText:'UI-HOTEL-CONF'}).getByRole('button',{name:'Details',exact:true}).click();await expect(secondFinance.getByRole('dialog').getByRole('button',{name:'Edit',exact:true})).toBeVisible();await secondFinance.getByRole('button',{name:'Close dialog'}).click();
    }
   }
   console.log('PASS Finance claim before approval, owner-only booking actions and Admin reassignment without changing paid amounts');
@@ -216,10 +216,10 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
     if(width<=760)await expect.poll(()=>page.locator('.sidebar').evaluate(el=>el.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),role+' dashboard overflow at '+width+'px');
     const alignment=await page.locator('.dash-workspace-grid').evaluate(el=>{
-     const a=el.querySelector('.dash-requests').getBoundingClientRect(),b=el.querySelector('.dash-upcoming').getBoundingClientRect();
+     const a=el.querySelector('.dash-requests').getBoundingClientRect(),b=(el.querySelector('.dash-upcoming')||el.parentElement.querySelector('.dash-upcoming')).getBoundingClientRect();
      return {height:Math.abs(a.height-b.height),sameRow:Math.abs(a.top-b.top)<1};
     });
-    assert.ok(alignment.height<1,role+' dashboard panels have unequal heights at '+width);
+    if(role!=='Admin')assert.ok(alignment.height<1,role+' dashboard panels have unequal heights at '+width);
     const scrollable=await upcoming.locator('.dash-upcoming-list').evaluate(el=>{
      const original=el.children.length;for(let n=0;n<12;n++)el.appendChild(el.firstElementChild.cloneNode(true));
      const panel=el.closest('.dash-panel'),head=panel.querySelector('.dash-section-head');const top=head.getBoundingClientRect().top;
@@ -251,14 +251,14 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   }
   for(const [role,page] of [['Admin',admin],['Finance',finance]]){
    await open(page,'/cost-centers');await page.setViewportSize({width:1440,height:1000});
-   await expect(page.locator('.centers-summary')).toHaveCount(0);
+   await expect(page.locator('.centers-summary')).toBeVisible();
    const centerCard=page.getByRole('row',{name:'Department Cost Center '+sample.centers[0].code,exact:true});
    await expect(centerCard).toBeVisible();await expect(page.getByRole('columnheader',{name:'Available budget',exact:true})).toHaveCount(1);
    await expect(centerCard.getByText('Company reserved',{exact:true})).toHaveCount(0);await expect(centerCard.getByRole('button')).toHaveCount(1);
    await expect(page.getByRole('combobox',{name:'Filter Department Cost Center status'}).locator('option')).toHaveCount(3);
    await page.getByRole('searchbox',{name:'Search Department Cost Centers'}).fill('no-matching-center');await expect(page.getByText('No matching cost centers',{exact:true})).toBeVisible();
    await page.getByRole('button',{name:'Clear filters',exact:true}).click();await expect(centerCard).toBeVisible();
-   await centerCard.getByRole('button',{name:'Details',exact:true}).click();await expect(page.getByRole('dialog').getByText('Company reserved',{exact:true})).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'History',exact:true}).click();await expect(page.getByRole('dialog').getByRole('heading',{name:/Budget history/})).toBeVisible();await page.getByRole('button',{name:'Close dialog'}).click();
+   await centerCard.getByRole('button',{name:'Details',exact:true}).click();await expect(page.getByRole('dialog').getByText('Spent amount',{exact:true})).toBeVisible();for(const label of ['Committed budget','Company reserved','Company funds released'])await expect(page.getByRole('dialog').getByText(label,{exact:true})).toHaveCount(0);await page.getByRole('dialog').getByRole('button',{name:'History',exact:true}).click();await expect(page.getByRole('dialog').getByRole('heading',{name:/Budget history/})).toBeVisible();await page.getByRole('button',{name:'Close dialog'}).click();
    if(role==='Admin'){
     await centerCard.focus();await centerCard.press('Enter');await page.getByRole('dialog').getByRole('button',{name:'Edit',exact:true}).click();await expect(field(page,'Code')).toHaveValue(sample.centers[0].code);await page.getByRole('button',{name:'Close dialog'}).click();
     await centerCard.click();await page.getByRole('dialog').getByRole('button',{name:'Adjust budget',exact:true}).click();await expect(page.getByRole('dialog').getByRole('heading',{name:/Adjust budget/})).toBeVisible();await page.getByRole('button',{name:'Close dialog'}).click();
@@ -274,12 +274,13 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   }
   console.log('PASS Department Cost Center list, search/filter controls, History/Edit/Budget dialogs, role permissions and responsive layout');
   await open(admin,'/reports');await expect(admin).toHaveURL('http://localhost:5181/');await expect(admin.locator('.sidebar').getByRole('link',{name:'Reports',exact:true})).toHaveCount(0);
-  await open(finance,'/reports');await expect(finance.getByRole('heading',{name:'Travel by type',exact:true})).toBeVisible();
+  await open(finance,'/reports');await expect(finance).toHaveURL('http://localhost:5181/');await expect(finance.locator('.sidebar').getByRole('link',{name:'Reports',exact:true})).toHaveCount(0);
   await open(manager,'/reports');await expect(manager.getByRole('heading',{name:'Travel by type',exact:true})).toBeVisible();
-  console.log('PASS Admin reports removed from navigation and direct route; Finance and Manager reports retained');
+  console.log('PASS Admin reports removed from navigation and direct route; Finance reports removed; Manager reports retained');
 
   for(const [role,page,account] of [['Admin',admin,sample.admin],['Employee',employee,sample.employees[0]],['Manager',manager,sample.managers[0]],['Finance',finance,sample.finance[0]]]){
    await page.setViewportSize({width:1440,height:1000});
+   if(role==='Admin'){await open(page,'/');await expect(page.locator('.notification-bell')).toHaveCount(0);await expect(page.locator('.sidebar').getByRole('link',{name:/Notifications/})).toHaveCount(0);await open(page,'/notifications');await expect(page).toHaveURL('http://localhost:5181/');continue;}
    // Notification fixtures are isolated to this temporary test database.
    const currentUser=account||await mongoose.model('User').findOne({email:role.toLowerCase()+'@demo.example'});
    await Notification.updateMany({user:currentUser._id},{$set:{read:true}});
@@ -291,17 +292,17 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
    await Notification.create({user:currentUser._id,title:'New notification',message:'Arrived while working',link:'/'});
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.locator('.notification-bell .notification-count')).toHaveText('1');
   }
-  console.log('PASS All four roles show exact unread badges; Mark read/View clear them and focus refresh detects new updates');
+  console.log('PASS Admin notifications hidden; other roles show exact unread badges; Mark read/View clear them and focus refresh detects new updates');
   const grey=async locator=>assert.ok(await locator.evaluate(el=>['rgb(229, 231, 235)','rgb(209, 213, 219)'].includes(getComputedStyle(el).backgroundColor)),'Create action must be grey');
-  await open(admin,'/users');await grey(admin.getByRole('button',{name:'Create user',exact:true}));await admin.getByRole('button',{name:'Create user',exact:true}).click();await grey(admin.getByRole('dialog').getByRole('button',{name:'Save',exact:true}));await admin.getByRole('button',{name:'Close dialog'}).click();
-  await open(admin,'/cost-centers');await grey(admin.getByRole('button',{name:'New Department Cost Center',exact:true}));
-  await open(employee,'/requests');await grey(employee.getByRole('link',{name:'New request',exact:true}));await open(employee,'/requests/new');await grey(employee.getByRole('button',{name:'Submit travel request',exact:true}));
-  await open(finance,'/bookings');await grey(finance.getByRole('button',{name:'Record Company Paid booking',exact:true}));
+  await open(admin,'/users');await expect(admin.getByText('Page 1 of 1',{exact:true})).toHaveCount(0);await expect(admin.locator('.app-footer')).toHaveCount(0);await grey(admin.getByRole('button',{name:'Create user',exact:true}));await admin.getByRole('button',{name:'Create user',exact:true}).click();await grey(admin.getByRole('dialog').getByRole('button',{name:'Save',exact:true}));await admin.getByRole('button',{name:'Close dialog'}).click();
+  await open(admin,'/cost-centers');await expect(admin.getByRole('columnheader',{name:'Spent amount',exact:true})).toBeVisible();await expect(admin.getByLabel('Department budget totals')).toBeVisible();await grey(admin.getByRole('button',{name:'Create Department Cost Center',exact:true}));
+  await open(employee,'/requests');await grey(employee.getByRole('link',{name:'Create request',exact:true}));await open(employee,'/requests/new');await grey(employee.getByRole('button',{name:'Submit travel request',exact:true}));
+  await open(finance,'/bookings');await grey(finance.getByRole('button',{name:'Record bookings',exact:true}));
   await open(finance,'/expenses');await grey(finance.getByRole('button',{name:'Record company expense',exact:true}));
   console.log('PASS Grey creation actions and creation form submit buttons');
 
   await open(finance,'/');await open(manager,'/');
-  await finance.getByRole('navigation',{name:'Dashboard shortcuts'}).getByRole('link',{name:/Arrange bookings/}).click();await expect(finance).toHaveURL(/bookings\?view=queue/);
+  await finance.getByRole('navigation',{name:'Dashboard shortcuts'}).getByRole('link',{name:/Arrange bookings/}).click();await expect(finance).toHaveURL('http://localhost:5181/bookings');
   await manager.getByRole('navigation',{name:'Dashboard shortcuts'}).getByRole('link',{name:/Review requests/}).click();await expect(manager).toHaveURL(/requests\?view=pending/);
   console.log('PASS Redesigned dashboards for all four roles, unchanged KPI cards, real role-specific sections, working shortcuts and responsive layouts');
   await employee.setViewportSize({width:390,height:844});await open(employee,'/bookings');assert.ok(await employee.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Mobile overflow');

@@ -44,7 +44,7 @@ const getDashboardData = async (req,res) => {
         }
         if(user.role==='Admin') {
             const [totalUsers,requests,requestsByStatus,requestsByDepartment,travel]=await Promise.all([
-                User.countDocuments(),recent(company),Trip.aggregate([{$match:company},{$group:{_id:'$status',count:{$sum:1}}}]),
+                User.countDocuments({deletedAt:null}),recent(company),Trip.aggregate([{$match:company},{$group:{_id:'$status',count:{$sum:1}}}]),
                 Trip.aggregate([{$match:company},{$lookup:{from:'users',localField:'requestedBy',foreignField:'_id',as:'employee'}},{$unwind:'$employee'},{$group:{_id:'$employee.department',count:{$sum:1},estimatedCost:{$sum:'$estimatedCost'}}}]),upcomingTripsFor(company)
             ]);
             return res.json({role:user.role,kpis:{totalUsers,totalTravelRequests:data.trips.length,approvedTravelRequests:data.trips.filter(t=>t.status==='Approved').length,
