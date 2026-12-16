@@ -2,6 +2,21 @@
 
 The frontend runs on Vercel, the API on Render, and the database on MongoDB Atlas. Existing local data is not automatically transferred to Atlas. These instructions prepare a deployment; they do not create or publish hosting resources.
 
+## Fix an existing Render deployment: Missing script "build"
+
+The Express backend is plain JavaScript and has no compilation/build script. The command `npm install && npm run build` is a frontend-style command and will fail when the Render root is `backend`.
+
+In your existing Render service, open **Settings > Build & Deploy** and save:
+
+- Root directory: `backend`
+- Build command: `npm ci --omit=dev`
+- Start command: `npm start`
+- Health check path: `/api/health`
+
+In **Environment**, set `NODE_VERSION=24` and `NODE_ENV=production`. Node engine ranges are also pinned to `24.x` in both application packages so an unbounded `>=22.12.0` range cannot select Node 26.
+
+Push the corrected files to GitHub, then select **Manual Deploy > Deploy latest commit**. The new logs should show Node 24.x and `npm ci --omit=dev`, not `npm install && npm run build`. A manually created service does not automatically adopt changes from `render.yaml`; update its dashboard settings explicitly. npm audit warnings are separate from this missing-script error.
+
 ## Before starting
 
 - Push the current application changes to the GitHub repository you will import on both platforms. Never commit private `.env` files.

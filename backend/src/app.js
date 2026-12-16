@@ -20,7 +20,12 @@ app.disable('x-powered-by');
 
 const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173,http://localhost:3000")
     .split(",")
-    .map((o) => o.trim())
+    .map((o) => {
+        const value = o.trim();
+        // CORS compares origins, not login pages or trailing-slash URLs.
+        try { return new URL(value).origin; }
+        catch { return value; }
+    })
     .filter(Boolean);
 
 app.use(
