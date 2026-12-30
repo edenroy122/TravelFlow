@@ -1,0 +1,15 @@
+.audit-pages{display:flex;gap:20px;align-items:center;justify-content:flex-end;margin-top:20px;font-size:11px;color:#64748b}
+.audit-event-modal{width:660px;display:flex;flex-direction:column;overflow:hidden}
+.audit-event-modal>header{flex-shrink:0;gap:16px}.audit-event-modal>header button{flex-shrink:0}
+.audit-event-content{padding:24px;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.audit-event-summary{display:flex;align-items:flex-start;gap:14px;padding:20px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}
+.audit-event-icon{display:grid;place-items:center;width:42px;height:42px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;color:#64748b;flex-shrink:0}
+.audit-event-summary>div{min-width:0}.audit-event-summary span:not(.audit-event-icon){font-size:9px;font-weight:600;letter-spacing:1px;color:#94a3b8}
+.audit-event-summary h3{font-size:16px;line-height:1.6;color:#334155;font-weight:600;margin:5px 0;overflow-wrap:anywhere}
+.audit-event-summary p{font-size:11px;color:#64748b;line-height:1.7}
+.audit-event-section{margin-top:24px}.audit-event-section>h3{font-size:13px;font-weight:600;color:#334155;margin-bottom:10px}
+.audit-event-fields>div{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:18px;padding:13px 0;border-bottom:1px solid #edf2f7;font-size:12px;line-height:1.7}
+.audit-event-fields>div:last-child{border-bottom:0}.audit-event-fields dt{color:#64748b;overflow-wrap:anywhere}.audit-event-fields dd{color:#334155;text-align:right;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.audit-event-fields>.audit-event-nested{display:block}.audit-event-nested>dt{margin-bottom:8px;font-weight:500}.audit-event-nested>dd{text-align:left;padding:0 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;white-space:normal}
+.audit-event-note{font-size:12px;color:#64748b;line-height:1.8;overflow-wrap:anywhere;padding:12px 0}
+@media(max-width:500px){.audit-pages{gap:8px;justify-content:space-between}.audit-pages .btn{font-size:10px;padding:8px}.audit-event-modal>header,.audit-event-content{padding:16px}.audit-event-summary{padding:16px;gap:12px}.audit-event-fields>div{gap:12px;font-size:11px}.audit-event-summary h3{font-size:15px}}

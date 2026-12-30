@@ -1,0 +1,3 @@
+.request-tabs{display:flex;gap:24px;border-bottom:1px solid var(--border-color);margin-bottom:23px}.request-tabs a{padding:12px 1px;font-size:12px;color:#64748b;border-bottom:2px solid transparent}.request-tabs .selected{color:#2563eb;border-bottom-color:#2563eb;font-weight:600}
+
+.requests-table td{vertical-align:middle}

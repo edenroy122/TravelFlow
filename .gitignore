@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+backend/uploads/
+.cache/
+test-results/
+*.log
+.env.*
+!.env.example
+uploads/

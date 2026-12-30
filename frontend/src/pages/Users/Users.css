@@ -1,0 +1,4 @@
+.temporary-password{display:block;font-size:19px;letter-spacing:2px;background:#f1f5f9;padding:20px;margin:20px 0;border-radius:8px;user-select:all}
+.user-account-status{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:20px 24px;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px}.user-account-status h3{font-size:12px;color:#475569;margin-bottom:8px}
+
+.user-delete-confirmation{padding:0 24px 20px;color:#475569;font-size:13px;line-height:1.8;overflow-wrap:anywhere}.user-delete-confirmation p+p{margin-top:12px;font-size:12px;color:#64748b}

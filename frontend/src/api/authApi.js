@@ -1,0 +1,8 @@
+import api from "./axios";
+
+export const loginApi = (data) => api.post("/auth/login", data);
+export const logoutApi = () => api.post("/auth/logout");
+export const getMyProfileApi = () => api.get("/auth/me");
+export const changePasswordApi = (data) => api.post("/auth/change-password", data);
+export const forgotPasswordApi = (data) => api.post("/auth/forgot-password", data);
+export const resetPasswordApi = (data) => api.post("/auth/reset-password", data);
