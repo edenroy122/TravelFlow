@@ -6,6 +6,10 @@ const mongoose = require('mongoose');
 const request = require('supertest');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 process.env.NODE_ENV = 'test';
+<<<<<<< HEAD
+=======
+process.env.UPLOAD_STORAGE = 'local'; // Never write workflow test documents to a live bucket.
+>>>>>>> 0ff9c8a (updated)
 process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
 delete process.env.SMTP_HOST;
 const app = require('../../src/app');

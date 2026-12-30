@@ -25,3 +25,11 @@ test('frontend API URL includes /api when a Render root URL is supplied',async()
  assert.equal(normalizeApiBaseUrl('http://localhost:3000/api'),'http://localhost:3000/api');
  assert.throws(()=>normalizeApiBaseUrl('file:///api'));
 });
+<<<<<<< HEAD
+=======
+test('frontend gives actionable guidance when the API cannot be reached',async()=>{
+ const {getApiErrorMessage}=await import('../../frontend/src/utils/formatters.js');
+ assert.match(getApiErrorMessage({code:'ERR_NETWORK',message:'Network Error'}),/VITE_API_BASE_URL.*\/api/);
+ assert.equal(getApiErrorMessage({response:{data:{message:'Invalid email or password'}}}),'Invalid email or password');
+});
+>>>>>>> 0ff9c8a (updated)

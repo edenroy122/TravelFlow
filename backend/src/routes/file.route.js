@@ -1,6 +1,12 @@
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+<<<<<<< HEAD
+=======
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+const storage = require('../utils/documentStorage');
+>>>>>>> 0ff9c8a (updated)
 const router = express.Router();
 const authMiddleware = require("../middlewares/auth.middleware");
 const { UPLOAD_ROOT } = require("../middlewares/upload.middleware");
@@ -45,6 +51,17 @@ router.get("/:folder/:filename", authMiddleware, async (req, res) => {
             }
         }
 
+<<<<<<< HEAD
+=======
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.set('Cache-Control', 'private, no-store');
+        if (storage.isRemote(relativePath)) {
+            const object = await storage.download(relativePath);
+            res.attachment(safeFilename);
+            await pipeline(Readable.fromWeb(object.body), res);
+            return;
+        }
+>>>>>>> 0ff9c8a (updated)
         const filePath = path.join(UPLOAD_ROOT, folder, safeFilename);
         if (!fs.existsSync(filePath)) {
             return res.status(404).json({ message: "File not found" });
@@ -54,7 +71,12 @@ router.get("/:folder/:filename", authMiddleware, async (req, res) => {
         res.set('Cache-Control', 'private, no-store');
         return res.download(filePath, safeFilename);
     } catch (err) {
+<<<<<<< HEAD
         return res.status(500).json({ message: "Failed to retrieve file" });
+=======
+        if (res.headersSent) return res.destroy();
+        return res.status(err.status || 500).json({ message: err.status ? err.message : "Failed to retrieve file" });
+>>>>>>> 0ff9c8a (updated)
     }
 });
 

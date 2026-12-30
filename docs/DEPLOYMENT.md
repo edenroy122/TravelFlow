@@ -37,6 +37,24 @@ If existing local records must be preserved, back up and migrate that database s
 
 ## 2. Deploy the Render backend
 
+<<<<<<< HEAD
+=======
+### Supabase document storage
+
+New uploads now use Supabase Storage rather than the Render filesystem. Set these **backend-only** environment variables in Render:
+
+```dotenv
+UPLOAD_STORAGE=supabase
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SECRET_KEY=YOUR_SERVER_SECRET_KEY
+SUPABASE_STORAGE_BUCKET=booking-documents
+```
+
+A legacy `SUPABASE_SERVICE_ROLE_KEY` may be used instead of `SUPABASE_SECRET_KEY`. Never add either key to Vercel/frontend variables. Run `npm run storage:setup` from the backend with these variables set (or create a **private** `booking-documents` bucket manually with a 5 MB limit and PDF/JPEG/PNG/WEBP allowed). Restart/redeploy the backend after configuring it. No anonymous upload/download policies are needed: the backend authorizes requests using existing app accounts.
+
+Keep any existing persistent disk and `UPLOAD_DIR` for historical local documents. They are not migrated or removed automatically. A new deployment with no local documents does not need a document disk; paid compute is still required for the Gmail SMTP configuration described below. The Blueprint retains its disk for backward compatibility.
+
+>>>>>>> 0ff9c8a (updated)
 Import the repository using **New > Blueprint** and its [render.yaml](../render.yaml). It defines a paid Starter service and a 1 GB persistent disk. Review billing before creating it.
 
 Alternatively, use **New > Web Service**, connect the same repository, and enter:

@@ -7,6 +7,27 @@ const payment = () => ({ paymentReference: 'CORP-COMBINED', paymentDate: day(0) 
 before(() => h.setup('combined_booking'), { timeout: 600000 });
 after(h.cleanup);
 
+<<<<<<< HEAD
+=======
+test('flight routes normalize approved airports and accept only outbound or return segments', async () => {
+ const trip = await approve(await create({ flightSegmentsExpected: 2 }));
+ // Older records may predate the current uppercase/trim normalization.
+ await Trip.collection.updateOne({ _id: trip._id }, { $set: { source: ' blr ', destination: ' del ' } });
+ for (const [source, destination] of [['BLR', 'BOM'], ['BLR', 'BLR']]) {
+  const rejected = await api('post', '/booking/create', 'Finance').field(bookingData(trip, 'Flight', { source, destination, bookingAmount: 3000 })).attach('confirmationDocument', photo, 'ticket.png');
+  assert.equal(rejected.status, 400, JSON.stringify(rejected.body));
+  assert.match(rejected.body.message, /BLR.*DEL.*outbound.*DEL.*BLR.*return/);
+ }
+ for (const [source, destination, flightNumber] of [['blr', 'del', 'OUT101'], ['del', 'blr', 'RET101']]) {
+  const returnDates = source === 'del' ? { departureDate: day(4) + 'T16:00:00Z', arrivalDate: day(4) + 'T18:00:00Z' } : {};
+  const accepted = await api('post', '/booking/create', 'Finance').field(bookingData(trip, 'Flight', { source, destination, flightNumber, bookingAmount: 3000, ...returnDates, ...payment() })).attach('confirmationDocument', photo, 'ticket.png');
+  assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
+  assert.equal(accepted.body.booking.source, source.toUpperCase());
+  assert.equal(accepted.body.booking.destination, destination.toUpperCase());
+ }
+});
+
+>>>>>>> 0ff9c8a (updated)
 test('request flight class defaults to the assigned policy without an employee input', async () => {
  await h.Policy.updateOne({ tier: 'Tier 3' }, { $set: { flightClass: 'Business' } });
  try {
@@ -76,6 +97,33 @@ test('day-use hotels reject reversed or out-of-trip dates and overlapping overni
  assert.equal(checkout.status, 201, JSON.stringify(checkout.body));
 });
 
+<<<<<<< HEAD
+=======
+test('hotel dates are bounded by confirmed outbound arrival and return departure dates', async () => {
+ const trip = await approve(await create());
+ await book(trip, 'Flight', { bookingAmount: 5000 });
+ const returning = await api('post', '/booking/create', 'Finance')
+  .field(bookingData(trip, 'Flight', { source: 'DEL', destination: 'BLR', flightNumber: 'CO102', departureDate: day(4) + 'T16:00:00Z', arrivalDate: day(4) + 'T18:00:00Z', bookingAmount: 5000 }))
+  .attach('confirmationDocument', photo, 'return.png');
+ assert.equal(returning.status, 201, JSON.stringify(returning.body));
+ await Trip.updateOne({ _id: trip._id }, { $set: { startDate: new Date(day(1)), endDate: new Date(day(5)) } });
+ const beforeOutbound = await api('post', '/booking/create', 'Finance')
+  .field(bookingData(trip, 'Hotel', { checkInDate: day(1), checkOutDate: day(4) }))
+  .attach('confirmationDocument', photo, 'early-checkin.png');
+ assert.equal(beforeOutbound.status, 400);
+ assert.match(beforeOutbound.body.message, /Hotel check-in.*outbound flight arrival date/);
+ const afterReturn = await api('post', '/booking/create', 'Finance')
+  .field(bookingData(trip, 'Hotel', { checkInDate: day(2), checkOutDate: day(5) }))
+  .attach('confirmationDocument', photo, 'late-checkout.png');
+ assert.equal(afterReturn.status, 400);
+ assert.match(afterReturn.body.message, /Hotel check-out.*return flight departure date/);
+ const validStay = await api('post', '/booking/create', 'Finance')
+  .field(bookingData(trip, 'Hotel', { checkInDate: day(2), checkOutDate: day(4) }))
+  .attach('confirmationDocument', photo, 'valid-stay.png');
+ assert.equal(validStay.status, 201, JSON.stringify(validStay.body));
+});
+
+>>>>>>> 0ff9c8a (updated)
 test('Finance saves flight photo, receipt and payment atomically, with only the extra reservation', async () => {
  const trip = await approve(await create());
  const before = (await Center.findById(h.center._id)).availableBudget;

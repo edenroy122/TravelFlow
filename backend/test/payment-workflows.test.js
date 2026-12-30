@@ -18,6 +18,40 @@ test('queue supports multiple flight segments, return flights, hotel nights, and
  const extra=await api('post','/booking/create','Finance').field(bookingData(trip,'Flight',{flightNumber:'CO103',bookingAmount:5001})).attach('confirmationDocument',pdf('extra'),'ticket.pdf');assert.equal(extra.status,400);
 });
 
+<<<<<<< HEAD
+=======
+test('an outbound flight cannot be added after an already-booked return flight',async()=>{
+ const sameDay=day(2);
+ const trip=await approve(await create({startDate:sameDay,endDate:sameDay}));
+ await book(trip,'Flight',{flightNumber:'CO101',departureDate:sameDay+'T08:00:00Z',arrivalDate:sameDay+'T10:00:00Z',bookingAmount:5000});
+ const earlyReturn=await api('post','/booking/create','Finance').field(bookingData(trip,'Flight',{source:'DEL',destination:'BLR',flightNumber:'CO102',departureDate:sameDay+'T09:00:00Z',arrivalDate:sameDay+'T11:00:00Z',bookingAmount:5000})).attach('confirmationDocument',pdf('early return'),'ticket.pdf');
+ assert.equal(earlyReturn.status,400);assert.match(earlyReturn.body.message,/Return flight must depart after the outbound flight arrives/);
+ await book(trip,'Flight',{source:'DEL',destination:'BLR',flightNumber:'CO102',departureDate:sameDay+'T16:00:00Z',arrivalDate:sameDay+'T18:00:00Z',bookingAmount:5000});
+ const returnOnlyTrip=await approve(await create({startDate:sameDay,endDate:sameDay}));
+ await book(returnOnlyTrip,'Flight',{source:'DEL',destination:'BLR',flightNumber:'CO104',departureDate:sameDay+'T10:00:00Z',arrivalDate:sameDay+'T11:00:00Z',bookingAmount:5000});
+ const lateOutbound=await api('post','/booking/create','Finance').field(bookingData(returnOnlyTrip,'Flight',{flightNumber:'CO105',departureDate:sameDay+'T10:30:00Z',arrivalDate:sameDay+'T11:30:00Z',bookingAmount:5000})).attach('confirmationDocument',pdf('late outbound'),'ticket.pdf');
+ assert.equal(lateOutbound.status,400);assert.match(lateOutbound.body.message,/Outbound flight must arrive before the return flight departs/);
+});
+
+test('outbound and return flight departure and arrival dates match their approved trip leg',async()=>{
+ const trip=await approve(await create());
+ const attempts=[
+  [{departureDate:day(3)+'T10:00:00Z',arrivalDate:day(3)+'T12:00:00Z'},/Outbound flight departure and arrival/],
+  [{departureDate:day(2)+'T10:00:00Z',arrivalDate:day(3)+'T12:00:00Z'},/Outbound flight departure and arrival/],
+  [{source:'DEL',destination:'BLR',departureDate:day(3)+'T10:00:00Z',arrivalDate:day(3)+'T12:00:00Z'},/Return flight departure and arrival/],
+  [{source:'DEL',destination:'BLR',departureDate:day(4)+'T10:00:00Z',arrivalDate:day(5)+'T12:00:00Z'},/Return flight departure and arrival/]
+ ];
+ for(const [overrides,message] of attempts){
+  const response=await api('post','/booking/create','Finance').field(bookingData(trip,'Flight',overrides)).attach('confirmationDocument',pdf('wrong leg date'),'ticket.pdf');
+  assert.equal(response.status,400,JSON.stringify(response.body));assert.match(response.body.message,message);
+ }
+ const departure=new Date(day(2)+'T00:30:00+05:30').toISOString();
+ const arrival=new Date(day(2)+'T01:30:00+05:30').toISOString();
+ const valid=await api('post','/booking/create','Finance').field(bookingData(trip,'Flight',{departureDate:departure,arrivalDate:arrival})).attach('confirmationDocument',pdf('outbound local midnight'),'ticket.pdf');
+ assert.equal(valid.status,201,JSON.stringify(valid.body));
+});
+
+>>>>>>> 0ff9c8a (updated)
 test('overlapping hotel dates, duplicate references and amounts above nightly or aggregate limits are rejected',async()=>{
  const trip=await approve(await create());await book(trip,'Hotel');
  const duplicate=await api('post','/booking/create','Finance').field(bookingData(trip,'Hotel',{bookingAmount:1000})).attach('confirmationDocument',pdf('overlap'),'hotel.pdf');assert.equal(duplicate.status,409);

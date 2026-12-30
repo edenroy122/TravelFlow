@@ -28,6 +28,16 @@ function timestamp(value) {
     return date;
 }
 
+<<<<<<< HEAD
+=======
+const travelDay = date => new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+}).format(date);
+
+>>>>>>> 0ff9c8a (updated)
 async function validateBooking(booking, trip, session) {
     if (trip.billingType !== 'Company') fail('Only Company Paid requests can be booked');
     if (!await User.exists({ _id: trip.requestedBy, role: 'Employee', status: 'Active' }).session(session)) fail('An active employee is required for booking');
@@ -43,20 +53,46 @@ async function validateBooking(booking, trip, session) {
     const bookingDate = booking.bookingDate instanceof Date ? booking.bookingDate : dateOnly(booking.bookingDate);
     if (!bookingDate || !Number.isFinite(+bookingDate) || isFutureDate(bookingDate)) fail('Booking date must be valid and cannot be in the future');
     const bookingDay = dateOnly(bookingDate.toISOString().slice(0,10));
+<<<<<<< HEAD
     const inTrip = date => date >= trip.startDate && date < new Date(+trip.endDate + 86400000);
     if (booking.bookingType === 'Flight') {
         const source = (booking.source || trip.source).trim().toUpperCase();
         const destination = (booking.destination || trip.destination).trim().toUpperCase();
         if (!/^[A-Z]{3}$/.test(source) || !/^[A-Z]{3}$/.test(destination) || source === destination ||
             ![trip.source, trip.destination].includes(source) || ![trip.source, trip.destination].includes(destination)) fail('Flight route must be an outbound or return segment of the approved trip');
+=======
+    const startDay = trip.startDate.toISOString().slice(0,10);
+    const endDay = trip.endDate.toISOString().slice(0,10);
+    const inTrip = date => travelDay(date) >= startDay && travelDay(date) <= endDay;
+    const approvedSource = trip.source.trim().toUpperCase();
+    const approvedDestination = trip.destination.trim().toUpperCase();
+    const others = await Booking.find({ travelRequest: trip._id, ...(booking._id ? { _id: { $ne: booking._id } } : {}) }).session(session);
+    const active = others.filter(b => b.status === 'Confirmed');
+    if (booking.bookingType === 'Flight') {
+        const source = (booking.source || approvedSource).trim().toUpperCase();
+        const destination = (booking.destination || approvedDestination).trim().toUpperCase();
+        if (!/^[A-Z]{3}$/.test(source) || !/^[A-Z]{3}$/.test(destination) || source === destination ||
+            !((source === approvedSource && destination === approvedDestination) || (source === approvedDestination && destination === approvedSource))) fail(`Flight route must match the approved trip: ${approvedSource} → ${approvedDestination} (outbound) or ${approvedDestination} → ${approvedSource} (return)`);
+>>>>>>> 0ff9c8a (updated)
         booking.source = source; booking.destination = destination;
         if (!booking.flightNumber?.trim()) fail('Flight number is required');
         const rank = classes.indexOf(booking.flightClass);
         if (rank < 0 || rank > classes.indexOf(policy.flightClass) || rank > classes.indexOf(trip.flightClass)) policyFail('Flight class exceeds the approved policy');
         booking.departureDate = timestamp(booking.departureDate);
         booking.arrivalDate = timestamp(booking.arrivalDate);
+<<<<<<< HEAD
         if (!inTrip(booking.departureDate) || !inTrip(booking.arrivalDate) || booking.arrivalDate <= booking.departureDate) fail('Flight times must be ordered and within approved travel dates');
         if (bookingDay > booking.departureDate) fail('Booking date cannot be after flight departure');
+=======
+        if (booking.arrivalDate <= booking.departureDate) fail('Flight arrival must be after departure');
+        const outbound = source === approvedSource;
+        const legDay = outbound ? startDay : endDay;
+        if (travelDay(booking.departureDate) !== legDay || travelDay(booking.arrivalDate) !== legDay) {
+            fail(`${outbound ? 'Outbound' : 'Return'} flight departure and arrival must be on the approved trip ${outbound ? 'start' : 'end'} date`);
+        }
+        if (!inTrip(booking.departureDate) || !inTrip(booking.arrivalDate)) fail('Flight times must be within approved travel dates');
+        if (travelDay(bookingDate) > travelDay(booking.departureDate)) fail('Booking date cannot be after flight departure');
+>>>>>>> 0ff9c8a (updated)
         booking.travelDate = booking.departureDate;
     } else {
         for (const field of ['checkInDate', 'checkOutDate']) {
@@ -68,10 +104,37 @@ async function validateBooking(booking, trip, session) {
         if (bookingDay > booking.checkInDate) fail('Booking date cannot be after hotel check-in');
         if (amount / hotelUnits(booking) > policy.maxHotelPerNight) policyFail('Hotel day-use or nightly rate exceeds the travel policy limit');
     }
+<<<<<<< HEAD
     // Also protect edits that omit payment fields but change the booking date of a paid record.
     if (booking.paymentDate && bookingDate.toISOString().slice(0,10) > new Date(booking.paymentDate).toISOString().slice(0,10)) fail('Booking date cannot be after the payment date');
     const others = await Booking.find({ travelRequest: trip._id, ...(booking._id ? { _id: { $ne: booking._id } } : {}) }).session(session);
     const active = others.filter(b => b.status === 'Confirmed');
+=======
+    const confirmedFlights = active.filter(b => b.bookingType === 'Flight');
+    if (booking.bookingType === 'Flight' && booking.status !== 'Cancelled') confirmedFlights.push(booking);
+    const hotelBookings = active.filter(b => b.bookingType === 'Hotel');
+    if (booking.bookingType === 'Hotel' && booking.status !== 'Cancelled') hotelBookings.push(booking);
+    const outboundArrivals = confirmedFlights.filter(b => b.source?.trim().toUpperCase() === approvedSource).map(b => travelDay(b.arrivalDate));
+    const returnDepartures = confirmedFlights.filter(b => b.source?.trim().toUpperCase() === approvedDestination).map(b => travelDay(b.departureDate));
+    const latestOutboundArrival = outboundArrivals.sort().pop();
+    const earliestReturnDeparture = returnDepartures.sort()[0];
+    for (const hotel of hotelBookings) {
+        if (latestOutboundArrival && travelDay(hotel.checkInDate) < latestOutboundArrival) fail('Hotel check-in must be on or after the outbound flight arrival date');
+        if (earliestReturnDeparture && travelDay(hotel.checkOutDate) > earliestReturnDeparture) fail('Hotel check-out must be on or before the return flight departure date');
+    }
+    // Also protect edits that omit payment fields but change the booking date of a paid record.
+    if (booking.paymentDate && bookingDate.toISOString().slice(0,10) > new Date(booking.paymentDate).toISOString().slice(0,10)) fail('Booking date cannot be after the payment date');
+    if (booking.bookingType === 'Flight') {
+        const otherFlights = active.filter(b => b.bookingType === 'Flight');
+        if (booking.source === approvedDestination) {
+            const outboundArrivals = otherFlights.filter(b => b.source?.trim().toUpperCase() === approvedSource).map(b => +b.arrivalDate);
+            if (outboundArrivals.length && +booking.departureDate <= Math.max(...outboundArrivals)) fail('Return flight must depart after the outbound flight arrives');
+        } else {
+            const returnDepartures = otherFlights.filter(b => b.source?.trim().toUpperCase() === approvedDestination).map(b => +b.departureDate);
+            if (returnDepartures.length && +booking.arrivalDate >= Math.min(...returnDepartures)) fail('Outbound flight must arrive before the return flight departs');
+        }
+    }
+>>>>>>> 0ff9c8a (updated)
     if (active.some(b => booking.bookingType === 'Hotel' && b.bookingType === 'Hotel' && hotelOverlap(b, booking) ||
         booking.bookingType === 'Flight' && b.bookingType === 'Flight' && b.flightNumber === booking.flightNumber && +b.departureDate === +booking.departureDate)) fail('A booking already exists for these flight details or hotel dates', 409);
     const expenses = await Expense.find({ travelRequest: trip._id, booking: null, status: 'Approved' }).session(session);

@@ -6,7 +6,11 @@ const assert=require('node:assert/strict');
 const {chromium,expect}=require('@playwright/test');
 const {MongoMemoryReplSet}=require('mongodb-memory-server');
 const mongoose=require('mongoose');
+<<<<<<< HEAD
 process.env.NODE_ENV='test';process.env.JWT_SECRET=crypto.randomBytes(48).toString('hex');process.env.FRONTEND_URL='http://localhost:5181';process.env.DEMO_ADMIN_EMAIL='admin@demo.example';
+=======
+process.env.NODE_ENV='test';process.env.UPLOAD_STORAGE='local';process.env.JWT_SECRET=crypto.randomBytes(48).toString('hex');process.env.FRONTEND_URL='http://localhost:5181';process.env.DEMO_ADMIN_EMAIL='admin@demo.example';
+>>>>>>> 0ff9c8a (updated)
 const app=require('../src/app');const seed=require('../scripts/seed-demo');
 delete process.env.SMTP_HOST;
 const Trip=require('../src/models/travelRequest.model');const Booking=require('../src/models/travelBooking.model');const Expense=require('../src/models/expense.model');const Claim=require('../src/models/reimbursement.model');const Center=require('../src/models/costCenter.model');
@@ -51,12 +55,23 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   await open(finance,'/bookings?view=queue');await expect(finance).toHaveURL('http://localhost:5181/bookings');await expect(finance.getByRole('heading',{name:'Manage bookings'})).toBeVisible();await expect(finance.locator('.sidebar').getByRole('link',{name:'Booking Queue',exact:true})).toHaveCount(0);
   const budgetBeforeBooking=(await Center.findById(sample.centers[0]._id)).availableBudget;
   await finance.getByRole('button',{name:'Record bookings',exact:true}).click();await field(finance,'Approved trip').selectOption(String(trip._id));
+<<<<<<< HEAD
+=======
+  await expect(field(finance,'Flight route')).toHaveValue('outbound');
+  await expect(field(finance,'Flight route').locator('option[value="outbound"]')).toContainText(trip.source);
+  await expect(field(finance,'Flight route').locator('option[value="return"]')).toContainText(trip.destination);
+  await expect(finance.locator('input[name="source"],input[name="destination"]')).toHaveCount(0);
+>>>>>>> 0ff9c8a (updated)
   await field(finance,'Booking date').fill(day(1));await finance.getByRole('button',{name:'Save',exact:true}).click();
   await expect(finance.locator('[name="bookingDate"]')).toHaveAttribute('aria-invalid','true');await field(finance,'Booking date').fill(day(0));
   await finance.getByRole('button',{name:'Save',exact:true}).click();await expect(finance.locator('[name="confirmationDocument"]')).toHaveAttribute('aria-invalid','true');
   await field(finance,'Airline name').fill('UI Company Airline');await field(finance,'Booking reference').fill('UI-FLIGHT-PNR');await field(finance,'Flight number').fill('UI101');
   await field(finance,'Departure date and time').fill(day(4)+'T08:00');await field(finance,'Arrival date and time').fill(day(4)+'T10:00');await field(finance,'Actual booking amount').fill('9000');await field(finance,'Payment method').selectOption('Corporate Card');
+<<<<<<< HEAD
   await field(finance,'Payment reference').fill('UI-FLIGHT-PAY');await field(finance,'Actual payment date').fill(day(0));
+=======
+  await field(finance,'Payment reference').fill('UI-FLIGHT-PAY');await expect(finance.locator('[name="paymentDate"]')).toHaveCount(0);
+>>>>>>> 0ff9c8a (updated)
   await field(finance,'Ticket or hotel confirmation').setInputFiles({name:'ticket.exe',mimeType:'application/octet-stream',buffer:pdf});await finance.getByRole('button',{name:'Save',exact:true}).click();await expect(finance.locator('.field-error').filter({hasText:'allowed PDF'})).toBeVisible();
   await field(finance,'Ticket or hotel confirmation').setInputFiles({name:'ticket.png',mimeType:'image/png',buffer:photo});
   await field(finance,'Payment receipt PDF').setInputFiles({name:'receipt.pdf',mimeType:'application/pdf',buffer:pdf});await save(finance);
@@ -65,7 +80,11 @@ const save=async (page,label='Save')=>{await page.getByRole('dialog').getByRole(
   assert.equal((await Center.findById(sample.centers[0]._id)).availableBudget,budgetBeforeBooking-1000);
   await finance.getByRole('button',{name:'Record bookings',exact:true}).click();await field(finance,'Approved trip').selectOption(String(trip._id));await field(finance,'Booking type').selectOption('Hotel');await field(finance,'Hotel name').fill('UI Company Hotel');await field(finance,'Booking reference').fill('UI-HOTEL-CONF');
   await field(finance,'Hotel check-in').fill(day(4));await field(finance,'Hotel check-out').fill(day(6));await field(finance,'Actual booking amount').fill('2000');await field(finance,'Payment method').selectOption('Central Billing');
+<<<<<<< HEAD
   await field(finance,'Payment reference').fill('UI-HOTEL-PAY');await field(finance,'Actual payment date').fill(day(0));await field(finance,'Ticket or hotel confirmation').setInputFiles({name:'hotel.pdf',mimeType:'application/pdf',buffer:pdf});await save(finance);
+=======
+  await field(finance,'Payment reference').fill('UI-HOTEL-PAY');await expect(finance.locator('[name="paymentDate"]')).toHaveCount(0);await field(finance,'Ticket or hotel confirmation').setInputFiles({name:'hotel.pdf',mimeType:'application/pdf',buffer:pdf});await save(finance);
+>>>>>>> 0ff9c8a (updated)
   await open(finance,'/bookings');
   for(const ref of ['UI-FLIGHT-PNR','UI-HOTEL-CONF']){
    const row=finance.getByRole('row').filter({hasText:ref});await expect(row).toContainText('Paid');await expect(row.getByRole('button',{name:'Verify payment'})).toHaveCount(0);

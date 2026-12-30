@@ -40,7 +40,10 @@ export default function BookingDetails({ booking: b, employee, onClose, onEdit, 
     <Fields rows={[
      ['Payment method',b.paymentMethod || 'Not recorded'],
      ['Payment reference',b.paymentReference || 'Not recorded'],
+<<<<<<< HEAD
      ['Payment date',b.paymentDate ? formatDate(b.paymentDate) : 'Not recorded'],
+=======
+>>>>>>> 0ff9c8a (updated)
      ['Payment verified by',b.paymentVerifiedBy?.name || 'Not recorded'],
      ...(b.paymentArrangement ? [['Payment arrangement',b.paymentArrangement]] : [])
     ]}/>

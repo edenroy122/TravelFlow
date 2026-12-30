@@ -54,6 +54,23 @@ If startup reports a database connection failure, follow the specific diagnostic
 
 The Admin creates all Employee, Manager, and Finance accounts. There is no public registration. When Admin leaves a new account's password blank, the response displays a generated temporary password once. Share it securely; the owner must change it before accessing the workspace.
 
+<<<<<<< HEAD
+=======
+## Supabase document uploads
+
+New booking confirmations (flight tickets / hotel receipts) and payment receipts use a private Supabase Storage bucket. PDFs, JPG, PNG and WEBP remain limited to 5 MB each. Other existing document routes use the same storage adapter; this does not add any upload screens. Downloads still pass through the authenticated API and its existing document ownership checks. No storage secret or public bucket URL is sent to the browser.
+
+1. Set `SUPABASE_URL` to your Supabase project URL in the backend environment.
+2. Set `SUPABASE_SECRET_KEY` to the server secret key (or use `SUPABASE_SERVICE_ROLE_KEY` for a legacy service-role JWT). Never put these in frontend variables.
+3. Set `UPLOAD_STORAGE=supabase` and `SUPABASE_STORAGE_BUCKET=booking-documents`.
+4. Run `npm --prefix backend run storage:setup`. This creates the private bucket with MIME/size restrictions if missing, or verifies an existing bucket is private. It never makes a public bucket private automatically.
+5. Add the same variables in Render and restart/redeploy the backend. The frontend needs no Supabase credentials or changes.
+
+New object names start with `sb-`; existing local document paths still download from `UPLOAD_DIR`. Keep the old upload directory/disk for those records. Existing files are not migrated or deleted. Database validation failures trigger cleanup of newly uploaded objects; existing receipts remain intact. Supabase outages return an error instead of silently saving to ephemeral local disk. Tests use isolated local storage by default; `UPLOAD_STORAGE=local` is also available for development only.
+
+See [Supabase API keys](https://supabase.com/docs/guides/api/api-keys) and [private downloads](https://supabase.com/docs/guides/storage/serving/downloads).
+
+>>>>>>> 0ff9c8a (updated)
 ## Safe demo environment
 
 For a disposable demo without an Atlas connection, set a strong DEMO_PASSWORD in the backend's private environment, then run:

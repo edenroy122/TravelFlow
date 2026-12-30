@@ -33,5 +33,11 @@ export const formatDateTime = (dateStr) => {
 };
 
 export const getApiErrorMessage = (err, fallback = "Something went wrong") => {
+<<<<<<< HEAD
+=======
+    if (!err?.response && (err?.code === "ERR_NETWORK" || err?.message === "Network Error")) {
+        return "Can't reach the TravelFlow API. Check your internet connection, ensure the backend is running, and verify VITE_API_BASE_URL points to the backend URL ending in /api.";
+    }
+>>>>>>> 0ff9c8a (updated)
     return err?.response?.data?.message || err?.message || fallback;
 };
